@@ -136,3 +136,41 @@ html.bao-nocomments ytm-comments-entry-point-header-renderer,
 html.bao-nocomments ytm-comments-entry-point-teaser-renderer {
   display: none !important;
 }
+
+/* Ẩn thanh menu dưới (Trang chủ / Bạn...) */
+ytm-pivot-bar-renderer,
+ytm-pivot-bar-item-renderer {
+  display: none !important;
+}
+
+/* Thay logo + chữ YouTube ở đầu trang bằng BaoTube */
+[data-bao-logo] > * {
+  display: none !important;
+}
+[data-bao-logo] {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+}
+[data-bao-logo]::before {
+  content: "";
+  width: 30px;
+  height: 21px;
+  background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 28'%3E%3Crect width='40' height='28' rx='8' fill='%23FF8A00'/%3E%3Cpath d='M16 8l10 6-10 6z' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+[data-bao-logo]::after {
+  content: "BaoTube";
+  font: 700 20px/1 sans-serif;
+  letter-spacing: -0.5px;
+  color: var(--yt-spec-text-primary, #fff);
+}
+
+/* Nút "Mở ứng dụng" ở thanh trên */
+ytm-mobile-topbar-renderer a[href*="play.google.com"],
+ytm-mobile-topbar-renderer a[href*="app.adjust"],
+ytm-mobile-topbar-renderer a[href*="youtube.com/app"],
+ytm-mobile-topbar-renderer .mobile-topbar-open-app,
+ytm-open-app-button-renderer {
+  display: none !important;
+}

@@ -535,6 +535,40 @@
   }
   setInterval(markComments, 1200);
 
+
+  /* Thay logo YouTube ở thanh trên cùng bằng BaoTube */
+  function markLogo() {
+    var c = document.querySelectorAll('ytm-home-logo, ytm-topbar-logo-renderer, .mobile-topbar-logo, ' +
+      'a[aria-label="YouTube"], a[href="/"], [aria-label="Trang chủ YouTube"]');
+    for (var i = 0; i < c.length; i++) {
+      var el = c[i];
+      if (el.hasAttribute('data-bao-logo') || el.closest('[data-bao-logo]')) continue;
+      var r = el.getBoundingClientRect();
+      if (r.height === 0 || r.top > 70 || r.height > 70) continue;
+      if (!el.querySelector('svg, img, c3-icon, yt-icon, .yt-icon') && !/youtube/i.test(txt(el))) continue;
+      el.setAttribute('data-bao-logo', '1');
+    }
+  }
+  setInterval(markLogo, 1000);
+
+
+  /* Ẩn nút "Mở ứng dụng" ở thanh trên cùng */
+  function hideOpenApp() {
+    if (!document.body) return;
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n;
+    while ((n = w.nextNode())) {
+      var v = n.nodeValue;
+      if (v.length > 30 || !/^\s*(mở\s+(dùng\s+)?ứng dụng|open app)\b/i.test(v)) continue;
+      var el = n.parentElement;
+      if (!el || el.closest('[data-bao-hide]')) continue;
+      var r = el.getBoundingClientRect();
+      if (r.top > 90) continue; // chỉ nút ở đầu trang
+      var b = el.closest('a, button, [role="button"], ytm-button-renderer, yt-button-shape, ytm-topbar-menu-button-renderer') || el;
+      b.setAttribute('data-bao-hide', '1');
+    }
+  }
+  setInterval(hideOpenApp, 700);
+
   /* ----------------------------------- Lệnh từ nút thông báo (phát/tạm dừng) */
   window.__baoCmd = function (c) {
     var v = document.querySelector('video');
