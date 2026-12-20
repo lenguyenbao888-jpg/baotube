@@ -536,17 +536,50 @@
   setInterval(markComments, 1200);
 
 
-  /* Thay logo YouTube ở thanh trên cùng bằng BiEmTube */
+  /* Thay logo YouTube ở thanh trên cùng bằng logo BiEmTube.
+     Trang chủ: chỉ biểu tượng ở giữa. Trang trong: biểu tượng + chữ BiEm(Tube xanh). */
+  var emptyHome = false;
+
+  function findEmptyText() {
+    if (!document.body) return false;
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n;
+    while ((n = w.nextNode())) {
+      var v = n.nodeValue;
+      if (v.length < 60 && /(Thử tìm kiếm để bắt đầu|Try searching to get started)/i.test(v)) return true;
+    }
+    return false;
+  }
+
+  function logoOk(el, r) {
+    if (!r.width || !r.height || r.top > 120 || r.top < -5 || r.height > 90 || r.width > 220) return false;
+    return true;
+  }
+
   function markLogo() {
     var c = document.querySelectorAll('ytm-home-logo, ytm-topbar-logo-renderer, .mobile-topbar-logo, ' +
       'a[aria-label="YouTube"], a[href="/"], [aria-label="Trang chủ YouTube"]');
-    for (var i = 0; i < c.length; i++) {
-      var el = c[i];
+    var el, r, i;
+    for (i = 0; i < c.length; i++) {
+      el = c[i];
       if (el.hasAttribute('data-bao-logo') || el.closest('[data-bao-logo]')) continue;
-      var r = el.getBoundingClientRect();
-      if (r.height === 0 || r.top > 70 || r.height > 70) continue;
+      r = el.getBoundingClientRect();
+      if (!logoOk(el, r)) continue;
       if (!el.querySelector('svg, img, c3-icon, yt-icon, .yt-icon') && !/youtube/i.test(txt(el))) continue;
       el.setAttribute('data-bao-logo', '1');
+    }
+    // Bố cục logo ở giữa: tìm biểu tượng (svg/ảnh) nằm gần giữa ngang, sát mép trên
+    if (!document.querySelector('[data-bao-logo]')) {
+      var vw = window.innerWidth || 360;
+      var g = document.querySelectorAll('svg, img, yt-icon, c3-icon');
+      for (i = 0; i < g.length; i++) {
+        r = g[i].getBoundingClientRect();
+        if (!logoOk(g[i], r) || r.width < 24) continue;
+        var mid = r.left + r.width / 2;
+        if (mid < vw * 0.35 || mid > vw * 0.65) continue;
+        if (g[i].closest('button, [role="button"], input, [data-bao-hide]')) continue;
+        el = g[i].closest('a, ytm-home-logo, ytm-topbar-logo-renderer') || g[i].parentElement;
+        if (el && el !== document.body) { el.setAttribute('data-bao-logo', '1'); break; }
+      }
     }
     var L = document.querySelectorAll('[data-bao-logo]');
     for (var j = 0; j < L.length; j++) {
@@ -557,9 +590,11 @@
         L[j].appendChild(sp);
       }
     }
+    emptyHome = findEmptyText();
+    var onHome = emptyHome || location.pathname === '/' || location.pathname === '';
+    document.documentElement.classList.toggle('bao-onhome', onHome);
   }
-  setInterval(markLogo, 1000);
-
+  setInterval(markLogo, 800);
 
   /* Ẩn nút "Mở ứng dụng" ở thanh trên cùng */
   function hideOpenApp() {
@@ -579,60 +614,44 @@
   setInterval(hideOpenApp, 700);
 
 
-  /* Màn hình trống ("Thử tìm kiếm để bắt đầu"): thay logo YouTube lớn bằng logo BiEmTube,
-     và ẩn logo nhỏ ở góc trên khi đang ở trang chủ */
-  var ICON_Q = 'svg, img, yt-icon, c3-icon, .yt-icon-shape, ytm-icon';
-  function markBigLogo() {
-    var onHome = location.pathname === '/' || location.pathname === '';
-    if (document.body) {
-      var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n, found = null;
-      while ((n = w.nextNode())) {
-        var v = n.nodeValue;
-        if (v.length < 60 && /(Thử tìm kiếm để bắt đầu|Try searching to get started)/i.test(v)) { found = n.parentElement; break; }
-      }
-      if (found) {
-        onHome = true;
-        var p = found;
-        for (var k = 0; k < 5 && p; k++, p = p.parentElement) {
-          var ic = p.querySelector(ICON_Q);
-          if (ic && !ic.closest('[data-bao-biglogo]') && !ic.closest('button, a, [role="button"]')) {
-            var r = ic.getBoundingClientRect();
-            if (r.width >= 40) ic.setAttribute('data-bao-biglogo', '1');
-            break;
-          }
-        }
-      }
-    }
-    document.documentElement.classList.toggle('bao-onhome', onHome);
-  }
-  setInterval(markBigLogo, 800);
-
   /* Ẩn nút tròn bên trái ô tìm kiếm (không đụng tới nút quay lại) */
-  function hideSearchLeft() {
-    var inp = document.querySelector('input[type="search"], input[name="search_query"], input.searchbox-input');
-    var anchor = inp;
-    if (!anchor && document.body) {
-      var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n;
-      while ((n = w.nextNode())) {
-        if (/^\s*(Tìm trên YouTube|Search YouTube)\s*$/i.test(n.nodeValue)) { anchor = n.parentElement; break; }
-      }
+  function searchAnchor() {
+    var ins = document.querySelectorAll('input');
+    for (var i = 0; i < ins.length; i++) {
+      var ph = (ins[i].getAttribute('placeholder') || '') + ' ' + (ins[i].getAttribute('aria-label') || '');
+      if (/tìm trên youtube|search youtube/i.test(ph) && ins[i].getBoundingClientRect().width) return ins[i];
     }
+    if (!document.body) return null;
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n;
+    while ((n = w.nextNode())) {
+      if (/^\s*(Tìm trên YouTube|Search YouTube)\s*$/i.test(n.nodeValue) && n.parentElement) return n.parentElement;
+    }
+    return null;
+  }
+
+  function hideSearchLeft() {
+    var anchor = searchAnchor();
     if (!anchor) return;
     var ir = anchor.getBoundingClientRect();
     if (!ir.width) return;
-    var p = anchor.parentElement;
-    for (var k = 0; k < 6 && p; k++, p = p.parentElement) {
-      var c = p.querySelectorAll(ACTION_SEL);
-      for (var i = 0; i < c.length; i++) {
-        var b = c[i];
-        if (b === anchor || b.contains(anchor) || b.hasAttribute('data-bao-hide')) continue;
-        var r = b.getBoundingClientRect();
-        if (!r.width || r.right > ir.left + 8) continue;
-        if (Math.abs((r.top + r.height / 2) - (ir.top + ir.height / 2)) > ir.height) continue;
-        var label = (b.getAttribute('aria-label') || b.getAttribute('title') || '');
-        if (/quay lại|trở lại|back/i.test(label)) continue;
-        if (isActionEl(b)) b.setAttribute('data-bao-hide', '1');
+    var cy = ir.top + ir.height / 2;
+    for (var x = ir.left - 6; x >= Math.max(2, ir.left - 90); x -= 6) {
+      var e = document.elementFromPoint(x, cy);
+      if (!e || e === document.body || e === document.documentElement) continue;
+      var t = e;
+      while (t.parentElement && t.parentElement !== document.body) {
+        var pr = t.parentElement.getBoundingClientRect();
+        if (pr.width > 72 || pr.height > 72 || t.parentElement.contains(anchor)) break;
+        t = t.parentElement;
       }
+      if (t === anchor || t.contains(anchor) || t.closest('[data-bao-logo]')) continue;
+      var tr = t.getBoundingClientRect();
+      if (tr.width > 80 || tr.height > 80) continue;
+      var label = (t.getAttribute('aria-label') || t.getAttribute('title') || '') + ' ' +
+        ((t.querySelector && t.querySelector('[aria-label]') || {getAttribute: function () { return ''; }}).getAttribute('aria-label') || '');
+      if (/quay lại|trở lại|back/i.test(label)) return;
+      t.setAttribute('data-bao-hide', '1');
+      return;
     }
   }
   setInterval(hideSearchLeft, 900);
