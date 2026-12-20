@@ -113,7 +113,8 @@ html.bao-list ytm-video-with-context-renderer .details {
   padding: 0;
   border: 0;
   background: transparent;
-  display: flex;
+  display: inline-flex;
+  vertical-align: middle;
   align-items: center;
   justify-content: center;
   color: var(--yt-spec-text-primary, #fff);
@@ -126,4 +127,12 @@ html.bao-list ytm-video-with-context-renderer .details {
   right: 4px;
   bottom: 4px;
   z-index: 6;
+}
+
+/* Ẩn bình luận dưới tiêu đề clip khi tắt "Bình luận" */
+html.bao-nocomments [data-bao-nocm],
+html.bao-nocomments [section-identifier*="comment"],
+html.bao-nocomments ytm-comments-entry-point-header-renderer,
+html.bao-nocomments ytm-comments-entry-point-teaser-renderer {
+  display: none !important;
 }
