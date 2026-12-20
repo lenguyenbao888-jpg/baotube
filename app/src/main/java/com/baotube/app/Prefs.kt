@@ -1,0 +1,58 @@
+package com.baotube.app
+
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONObject
+
+/** Cài đặt chỉ lưu trên máy (SharedPreferences), không gửi đi đâu. */
+object Prefs {
+    private lateinit var sp: SharedPreferences
+
+    fun init(ctx: Context) {
+        if (!::sp.isInitialized) {
+            sp = ctx.applicationContext.getSharedPreferences("baotube", Context.MODE_PRIVATE)
+        }
+    }
+
+    var blockAds: Boolean
+        get() = sp.getBoolean("blockAds", true)
+        set(v) = sp.edit().putBoolean("blockAds", v).apply()
+
+    var backgroundPlay: Boolean
+        get() = sp.getBoolean("backgroundPlay", true)
+        set(v) = sp.edit().putBoolean("backgroundPlay", v).apply()
+
+    var showShorts: Boolean
+        get() = sp.getBoolean("showShorts", false)
+        set(v) = sp.edit().putBoolean("showShorts", v).apply()
+
+    var showComments: Boolean
+        get() = sp.getBoolean("showComments", false)
+        set(v) = sp.edit().putBoolean("showComments", v).apply()
+
+    var showYou: Boolean
+        get() = sp.getBoolean("showYou", false)
+        set(v) = sp.edit().putBoolean("showYou", v).apply()
+
+    var listLayout: Boolean
+        get() = sp.getBoolean("listLayout", false)
+        set(v) = sp.edit().putBoolean("listLayout", v).apply()
+
+    /** Nút cài đặt nổi: dính cạnh phải hay trái, và vị trí dọc (0..1). */
+    var fabRight: Boolean
+        get() = sp.getBoolean("fabRight", true)
+        set(v) = sp.edit().putBoolean("fabRight", v).apply()
+
+    var fabY: Float
+        get() = sp.getFloat("fabY", 0.35f)
+        set(v) = sp.edit().putFloat("fabY", v).apply()
+
+    fun toJson(): String = JSONObject()
+        .put("blockAds", blockAds)
+        .put("backgroundPlay", backgroundPlay)
+        .put("showShorts", showShorts)
+        .put("showComments", showComments)
+        .put("showYou", showYou)
+        .put("listLayout", listLayout)
+        .toString()
+}

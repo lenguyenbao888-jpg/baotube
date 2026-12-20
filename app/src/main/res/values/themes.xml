@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.BaoTube" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bao_bg</item>
+        <item name="android:statusBarColor">@color/bao_bg</item>
+        <item name="android:navigationBarColor">@color/bao_bg</item>
+        <item name="android:colorAccent">@color/bao_orange</item>
+    </style>
+</resources>

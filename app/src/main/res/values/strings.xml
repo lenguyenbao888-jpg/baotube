@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BaoTube</string>
+
+    <string name="settings_title">Cài đặt</string>
+    <string name="set_block_ads">Chặn quảng cáo</string>
+    <string name="set_bg_play">Phát nền</string>
+    <string name="set_shorts">Hiện Shorts</string>
+    <string name="set_comments">Hiện bình luận</string>
+    <string name="set_you_tab">Hiện tab “Bạn”</string>
+    <string name="set_list_layout">Dạng danh sách</string>
+    <string name="btn_home">Trang chủ</string>
+    <string name="btn_reload">Tải lại</string>
+    <string name="privacy_title">Không tài khoản. Không rườm rà.</string>
+    <string name="privacy_note">BaoTube không cần đăng ký và không có máy chủ riêng. Cài đặt chỉ lưu trên máy của bạn. Ứng dụng mở trang YouTube di động trong một trình xem gọn nhẹ, nên điều khoản và chính sách quyền riêng tư của YouTube vẫn áp dụng với những gì bạn xem.</string>
+
+    <string name="notif_channel">Điều khiển phát video</string>
+    <string name="notif_play">Phát</string>
+    <string name="notif_pause">Tạm dừng</string>
+    <string name="notif_close">Đóng</string>
+
+    <string name="err_title">Không thể kết nối</string>
+    <string name="err_msg">Hãy kiểm tra mạng rồi thử lại.</string>
+    <string name="err_retry">Thử lại</string>
+</resources>

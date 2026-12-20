@@ -1,0 +1,97 @@
+/*
+ * BaoTube – CSS chèn vào m.youtube.com.
+ * Mọi quy tắc nằm sau một class trên <html> (bao-*), được bật/tắt từ phần Cài đặt.
+ * YouTube hay đổi tên thẻ/class: nếu một mục nào đó ngừng hoạt động, chỉnh selector ở file này.
+ */
+
+/* ---------- Banner "Mở app YouTube" (luôn ẩn) ---------- */
+ytm-mealbar-promo-renderer,
+ytm-upsell-dialog-renderer {
+  display: none !important;
+}
+
+/* ---------- Quảng cáo ---------- */
+html.bao-noads ytm-promoted-sparkles-web-renderer,
+html.bao-noads ytm-promoted-video-renderer,
+html.bao-noads ytm-companion-slot,
+html.bao-noads ytm-ad-slot-renderer,
+html.bao-noads ad-slot-renderer,
+html.bao-noads ytm-in-feed-ad-layout-renderer,
+html.bao-noads ytm-display-ad-renderer,
+html.bao-noads ytm-brand-video-singleton-renderer,
+html.bao-noads ytm-statement-banner-renderer,
+html.bao-noads ytm-rich-item-renderer:has(ytm-ad-slot-renderer),
+html.bao-noads ytm-item-section-renderer:has(ytm-ad-slot-renderer),
+html.bao-noads ytm-rich-section-renderer:has(ytm-ad-slot-renderer),
+html.bao-noads .ytp-ad-module,
+html.bao-noads .ytp-ad-overlay-container,
+html.bao-noads .ytp-ad-image-overlay,
+html.bao-noads .ytp-paid-content-overlay,
+html.bao-noads .video-ads,
+html.bao-noads #player-ads {
+  display: none !important;
+}
+
+/* ---------- Shorts ---------- */
+html.bao-noshorts ytm-reel-shelf-renderer,
+html.bao-noshorts ytm-shorts-lockup-view-model,
+html.bao-noshorts ytm-shorts-lockup-view-model-v2,
+html.bao-noshorts ytm-reel-item-renderer,
+html.bao-noshorts ytm-item-section-renderer:has(> ytm-reel-shelf-renderer),
+html.bao-noshorts ytm-rich-section-renderer:has(ytm-reel-shelf-renderer),
+html.bao-noshorts ytm-rich-section-renderer:has(ytm-shorts-lockup-view-model),
+html.bao-noshorts ytm-rich-item-renderer:has(a[href^="/shorts/"]),
+html.bao-noshorts ytm-video-with-context-renderer:has(a[href^="/shorts/"]),
+html.bao-noshorts ytm-compact-video-renderer:has(a[href^="/shorts/"]),
+html.bao-noshorts ytm-media-item:has(a[href^="/shorts/"]),
+html.bao-noshorts ytm-pivot-bar-item-renderer:has(.pivot-shorts),
+html.bao-noshorts ytm-pivot-bar-item-renderer:has(a[href^="/shorts"]) {
+  display: none !important;
+}
+
+/* ---------- Bình luận ---------- */
+html.bao-nocomments ytm-comments-entry-point-header-renderer,
+html.bao-nocomments ytm-comments-entry-point-teaser-renderer,
+html.bao-nocomments ytm-comments-entry-point-renderer,
+html.bao-nocomments ytm-comment-section-renderer,
+html.bao-nocomments ytm-item-section-renderer[section-identifier="comment-item-section"],
+html.bao-nocomments ytm-item-section-renderer[section-identifier="comments-entry-point"] {
+  display: none !important;
+}
+
+/* ---------- Tab "Bạn" ---------- */
+html.bao-noyou ytm-pivot-bar-item-renderer:has(.pivot-library),
+html.bao-noyou ytm-pivot-bar-item-renderer:has(a[href^="/feed/you"]),
+html.bao-noyou ytm-pivot-bar-item-renderer:has(a[href^="/feed/library"]) {
+  display: none !important;
+}
+
+/* ---------- Dạng danh sách (thumbnail nhỏ bên trái, tiêu đề bên phải) ---------- */
+html.bao-list ytm-media-item,
+html.bao-list ytm-video-with-context-renderer {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  gap: 10px;
+  padding: 6px 10px !important;
+  margin: 0 !important;
+}
+
+html.bao-list ytm-media-item .media-item-thumbnail-container,
+html.bao-list ytm-video-with-context-renderer .video-thumbnail-container-large,
+html.bao-list ytm-video-with-context-renderer .video-thumbnail-container-compact {
+  flex: 0 0 42% !important;
+  width: 42% !important;
+  max-width: 42% !important;
+  margin: 0 !important;
+  border-radius: 8px !important;
+  overflow: hidden;
+}
+
+html.bao-list ytm-media-item .media-item-info,
+html.bao-list ytm-media-item .details,
+html.bao-list ytm-video-with-context-renderer .details {
+  flex: 1 1 auto !important;
+  min-width: 0;
+  padding: 0 !important;
+}

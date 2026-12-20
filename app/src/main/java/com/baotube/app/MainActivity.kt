@@ -1,0 +1,484 @@
+package com.baotube.app
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.WindowManager
+import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.ImageView
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import kotlin.math.hypot
+
+class MainActivity : Activity() {
+
+    companion object {
+        const val HOME = "https://m.youtube.com/?hl=vi&gl=VN"
+        private const val BG = "#0F0F0F"
+        private val ALLOWED_DOMAINS = listOf(
+            "youtube.com", "youtube-nocookie.com", "google.com", "gstatic.com",
+            "ytimg.com", "googlevideo.com", "googleapis.com", "ggpht.com", "googleusercontent.com"
+        )
+    }
+
+    private lateinit var root: FrameLayout
+    private lateinit var web: WebView
+    private lateinit var fab: ImageView
+    private lateinit var script: String
+    private var panel: SettingsPanel? = null
+    private var customView: View? = null
+    private var customCallback: WebChromeClient.CustomViewCallback? = null
+    private var hasDocStartScript = false
+
+    override fun attachBaseContext(base: Context) {
+        val cfg = Configuration(base.resources.configuration)
+        cfg.setLocale(VI)
+        super.attachBaseContext(base.createConfigurationContext(cfg))
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Prefs.init(this)
+        script = buildScript()
+
+        root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor(BG)) }
+        web = WebView(this)
+        root.addView(web, FrameLayout.LayoutParams(MATCH, MATCH))
+        setContentView(root)
+
+        setupWebView()
+        buildFab()
+        requestNotificationPermission()
+
+        Media.handler = { cmd -> runCommand(cmd) }
+
+        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) {
+            loadFromIntent(intent)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.data != null) loadFromIntent(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        web.saveState(outState)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        web.onResume()
+        web.resumeTimers()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // Phát nền bật: không tạm dừng WebView để âm thanh tiếp tục khi tắt màn hình / chuyển app.
+        if (!Prefs.backgroundPlay) {
+            runCommand("pause")
+            web.onPause()
+        }
+    }
+
+    override fun onDestroy() {
+        Media.handler = null
+        stopService(Intent(this, PlaybackService::class.java))
+        root.removeView(web)
+        web.destroy()
+        super.onDestroy()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        when {
+            customView != null -> exitFullscreen()
+            panel?.isOpen == true -> panel?.hide()
+            web.canGoBack() -> web.goBack()
+            Media.playing && Prefs.backgroundPlay -> moveTaskToBack(true)
+            else -> super.onBackPressed()
+        }
+    }
+
+    // ------------------------------------------------------------------ WebView
+
+    private fun buildScript(): String {
+        val js = assets.open("bao.js").bufferedReader().use { it.readText() }
+        val css = assets.open("bao.css").bufferedReader().use { it.readText() }
+        return js.replace("\"%%CSS%%\"", JSONObject.quote(css))
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setupWebView() {
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(web, true)
+        }
+        ensureVietnamese()
+
+        web.setBackgroundColor(Color.parseColor(BG))
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            setSupportZoom(false)
+            builtInZoomControls = false
+            displayZoomControls = false
+            allowFileAccess = false
+            allowContentAccess = false
+            javaScriptCanOpenWindowsAutomatically = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            // Bỏ dấu hiệu "wv" để YouTube phục vụ giao diện di động đầy đủ
+            userAgentString = WebSettings.getDefaultUserAgent(this@MainActivity)
+                .replace("; wv", "")
+                .replace(" Version/4.0", "")
+        }
+
+        web.addJavascriptInterface(Bridge(), "BaoBridge")
+
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(
+                web, script,
+                setOf("https://m.youtube.com", "https://www.youtube.com", "https://youtube.com")
+            )
+            hasDocStartScript = true
+        }
+
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val uri = request?.url ?: return false
+                return handleNavigation(uri)
+            }
+
+            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                val uri = request?.url ?: return null
+                if (Prefs.blockAds && AdBlock.shouldBlock(uri)) {
+                    return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                }
+                return null
+            }
+
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                // WebView cũ không hỗ trợ document-start: chèn muộn hơn (script tự chống chạy hai lần)
+                if (!hasDocStartScript) view?.evaluateJavascript(script, null)
+                pushConfig()
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                pushConfig()
+            }
+
+            override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                super.onReceivedError(view, request, error)
+                if (request?.isForMainFrame == true) showError()
+            }
+        }
+
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowCustomView(view: View?, callback: WebChromeClient.CustomViewCallback?) {
+                if (view == null || customView != null) {
+                    callback?.onCustomViewHidden()
+                    return
+                }
+                customView = view
+                customCallback = callback
+                view.setBackgroundColor(Color.BLACK)
+                root.addView(view, FrameLayout.LayoutParams(MATCH, MATCH))
+                fab.visibility = View.GONE
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                hideSystemBars()
+            }
+
+            override fun onHideCustomView() {
+                exitFullscreen()
+            }
+
+            // Tránh poster xám mặc định lúc video đang tải
+            override fun getDefaultVideoPoster(): Bitmap =
+                Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        }
+    }
+
+    /** Đặt ngôn ngữ YouTube = tiếng Việt nếu người dùng chưa có tuỳ chọn riêng. */
+    private fun ensureVietnamese() {
+        val cm = CookieManager.getInstance()
+        val existing = cm.getCookie("https://m.youtube.com") ?: ""
+        if (!existing.contains("PREF=")) {
+            cm.setCookie(
+                "https://m.youtube.com",
+                "PREF=hl=vi&gl=VN; Domain=.youtube.com; Path=/; Secure; Max-Age=31536000"
+            )
+            cm.flush()
+        }
+    }
+
+    private fun handleNavigation(uri: Uri): Boolean {
+        val scheme = uri.scheme ?: ""
+        if (scheme != "http" && scheme != "https") {
+            openExternal(uri)
+            return true
+        }
+        val host = uri.host ?: return false
+        if (host == "youtu.be") {
+            web.loadUrl(toYoutubeUrl(uri))
+            return true
+        }
+        if (ALLOWED_DOMAINS.any { host == it || host.endsWith(".$it") }) return false
+        openExternal(uri)
+        return true
+    }
+
+    private fun openExternal(uri: Uri) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (e: ActivityNotFoundException) {
+            // không có app nào mở được link này
+        }
+    }
+
+    private fun loadFromIntent(i: Intent?) {
+        val data = i?.data
+        web.loadUrl(if (data != null) toYoutubeUrl(data) else HOME)
+    }
+
+    private fun toYoutubeUrl(d: Uri): String {
+        val host = d.host ?: return HOME
+        return when {
+            host == "youtu.be" -> "https://m.youtube.com/watch?v=${d.lastPathSegment ?: ""}&hl=vi"
+            host == "youtube.com" || host.endsWith(".youtube.com") ->
+                d.buildUpon().scheme("https").authority("m.youtube.com").build().toString()
+            else -> HOME
+        }
+    }
+
+    private fun showError() {
+        val html = "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head>" +
+            "<body style='background:#0F0F0F;color:#fff;font-family:sans-serif;text-align:center;padding:48px 24px'>" +
+            "<h2>${getString(R.string.err_title)}</h2><p>${getString(R.string.err_msg)}</p>" +
+            "<p><a style='color:#FF8A00;font-size:18px' href='$HOME'>${getString(R.string.err_retry)}</a></p>" +
+            "</body></html>"
+        web.loadDataWithBaseURL(HOME, html, "text/html", "utf-8", HOME)
+    }
+
+    /** Gửi cấu hình hiện tại xuống trang (áp dụng ngay, không cần tải lại). */
+    private fun pushConfig() {
+        web.evaluateJavascript("window.__baoSetConfig&&window.__baoSetConfig(${Prefs.toJson()})", null)
+    }
+
+    private fun runCommand(cmd: String) {
+        web.evaluateJavascript("window.__baoCmd&&window.__baoCmd(${JSONObject.quote(cmd)})", null)
+    }
+
+    // ------------------------------------------------------- Cầu nối JS <-> app
+
+    /** Các hàm này được gọi từ trang web (luồng nền), nên chỉ đụng tới thứ an toàn đa luồng. */
+    inner class Bridge {
+        @JavascriptInterface
+        fun getConfig(): String = Prefs.toJson()
+
+        @JavascriptInterface
+        fun onMedia(json: String) {
+            try {
+                val o = JSONObject(json)
+                Media.videoId = o.optString("id")
+                Media.title = o.optString("title")
+                Media.artist = o.optString("artist")
+                Media.artUrl = o.optString("art")
+                Media.playing = o.optBoolean("playing")
+                Media.posMs = (o.optDouble("pos", 0.0) * 1000).toLong()
+                Media.durMs = (o.optDouble("dur", 0.0) * 1000).toLong()
+            } catch (e: Exception) {
+                return
+            }
+            if (Media.playing || Media.serviceRunning) pokeService()
+        }
+    }
+
+    private fun pokeService() {
+        try {
+            startForegroundService(
+                Intent(this, PlaybackService::class.java).setAction(PlaybackService.ACTION_UPDATE)
+            )
+        } catch (e: Exception) {
+            // Hệ thống không cho khởi động service lúc này (app ở nền): bỏ qua, lần phát sau sẽ thử lại.
+        }
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+    }
+
+    // ------------------------------------------------------------ Toàn màn hình
+
+    @Suppress("DEPRECATION")
+    private fun hideSystemBars() {
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+    }
+
+    @Suppress("DEPRECATION")
+    private fun exitFullscreen() {
+        val v = customView ?: return
+        root.removeView(v)
+        customView = null
+        customCallback?.onCustomViewHidden()
+        customCallback = null
+        fab.visibility = View.VISIBLE
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+    }
+
+    // ------------------------------------------- Nút cài đặt nổi (kéo + dính cạnh)
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun buildFab() {
+        val size = dp(44)
+        fab = ImageView(this).apply {
+            setImageResource(R.drawable.ic_gear)
+            setColorFilter(Color.WHITE)
+            val pad = dp(10)
+            setPadding(pad, pad, pad, pad)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#E6FF6A00"))
+            }
+            elevation = dp(6).toFloat()
+            alpha = 0.85f
+            contentDescription = getString(R.string.settings_title)
+        }
+        root.addView(fab, FrameLayout.LayoutParams(size, size))
+
+        val slop = ViewConfiguration.get(this).scaledTouchSlop
+        var downX = 0f
+        var downY = 0f
+        var offX = 0f
+        var offY = 0f
+        var dragging = false
+
+        fab.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.rawX
+                    downY = e.rawY
+                    offX = v.x - e.rawX
+                    offY = v.y - e.rawY
+                    dragging = false
+                    v.animate().cancel()
+                    v.alpha = 1f
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!dragging && hypot(e.rawX - downX, e.rawY - downY) > slop) dragging = true
+                    if (dragging) {
+                        v.x = (e.rawX + offX).coerceIn(0f, (root.width - v.width).toFloat())
+                        v.y = (e.rawY + offY).coerceIn(0f, (root.height - v.height).toFloat())
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    v.alpha = 0.85f
+                    if (dragging) {
+                        snapFab()
+                    } else {
+                        v.performClick()
+                        openSettings()
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    v.alpha = 0.85f
+                    if (dragging) snapFab()
+                    true
+                }
+                else -> false
+            }
+        }
+
+        root.addOnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
+            if (r - l != oldR - oldL || b - t != oldB - oldT) placeFab()
+        }
+        root.post { placeFab() }
+    }
+
+    private fun placeFab() {
+        val w = root.width
+        val h = root.height
+        if (w == 0 || h == 0) return
+        val size = if (fab.width > 0) fab.width else dp(44)
+        val margin = dp(2)
+        fab.x = if (Prefs.fabRight) (w - size - margin).toFloat() else margin.toFloat()
+        fab.y = (Prefs.fabY * (h - size)).coerceIn(0f, (h - size).toFloat())
+    }
+
+    private fun snapFab() {
+        val w = root.width
+        val h = root.height
+        if (w == 0 || h == 0) return
+        val toRight = fab.x + fab.width / 2f > w / 2f
+        val margin = dp(2)
+        val targetX = if (toRight) (w - fab.width - margin).toFloat() else margin.toFloat()
+        fab.animate().x(targetX).setDuration(180).start()
+        Prefs.fabRight = toRight
+        Prefs.fabY = (fab.y / (h - fab.height).coerceAtLeast(1)).coerceIn(0f, 1f)
+    }
+
+    private fun openSettings() {
+        val p = panel ?: SettingsPanel(
+            this,
+            onChange = { key -> onSettingChanged(key) },
+            onHome = { web.loadUrl(HOME) },
+            onReload = { web.reload() }
+        ).also {
+            panel = it
+            root.addView(it, FrameLayout.LayoutParams(MATCH, MATCH))
+        }
+        p.show()
+    }
+
+    private fun onSettingChanged(key: String) {
+        pushConfig()
+        // Bật lại chặn quảng cáo: tải lại để video đang mở được xử lý từ đầu
+        if (key == "blockAds" && Prefs.blockAds) web.reload()
+    }
+}
