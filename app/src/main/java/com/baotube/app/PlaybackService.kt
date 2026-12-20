@@ -20,6 +20,9 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
+import android.net.wifi.WifiManager
+import android.content.Context
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -48,6 +51,8 @@ class PlaybackService : Service() {
     private var artKey = ""
     private var focusReq: AudioFocusRequest? = null
     private var pausedByFocus = false
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
 
     private val idleStop = Runnable { shutdown() }
 
@@ -92,6 +97,7 @@ class PlaybackService : Service() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         releaseFocus()
+        releaseLocks()
         session.isActive = false
         session.release()
         Media.serviceRunning = false
@@ -108,6 +114,7 @@ class PlaybackService : Service() {
         val n = buildNotification()
         updateSession()
         updateFocus()
+        updateLocks()
         try {
             if (Build.VERSION.SDK_INT >= 29) {
                 startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
@@ -253,6 +260,39 @@ class PlaybackService : Service() {
             }
         } else if (!pausedByFocus) {
             releaseFocus()
+        }
+    }
+
+    /** Giữ CPU và Wi-Fi thức khi tắt màn hình để luồng phát không bị ngắt. */
+    @Suppress("DEPRECATION")
+    private fun updateLocks() {
+        try {
+            if (Media.playing) {
+                if (wakeLock == null) {
+                    val pm = getSystemService(PowerManager::class.java)
+                    wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BaoTube:playback")
+                        .apply { setReferenceCounted(false) }
+                }
+                if (wakeLock?.isHeld != true) wakeLock?.acquire(4 * 60 * 60 * 1000L)
+                if (wifiLock == null) {
+                    val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                    wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "BaoTube:wifi")
+                        .apply { setReferenceCounted(false) }
+                }
+                if (wifiLock?.isHeld != true) wifiLock?.acquire()
+            } else {
+                releaseLocks()
+            }
+        } catch (e: Exception) {
+            // thiếu quyền hoặc thiết bị không có Wi-Fi: bỏ qua
+        }
+    }
+
+    private fun releaseLocks() {
+        try {
+            if (wakeLock?.isHeld == true) wakeLock?.release()
+            if (wifiLock?.isHeld == true) wifiLock?.release()
+        } catch (e: Exception) {
         }
     }
 

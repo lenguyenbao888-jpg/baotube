@@ -70,7 +70,7 @@ class MainActivity : Activity(), SettingsPanel.Host {
         script = buildScript()
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor(BG)) }
-        web = WebView(this)
+        web = BgWebView(this)
         root.addView(web, FrameLayout.LayoutParams(MATCH, MATCH))
         setContentView(root)
 
@@ -533,5 +533,17 @@ class MainActivity : Activity(), SettingsPanel.Host {
         web.evaluateJavascript(
             "window.__baoSetSaved&&window.__baoSetSaved(${JSONArray(SavedStore.ids())})", null
         )
+    }
+}
+
+/**
+ * WebView không báo "cửa sổ bị ẩn" cho trang khi tắt màn hình hoặc chuyển app.
+ * Nếu không, Chromium coi trang là nền và tự dừng video/âm thanh.
+ */
+class BgWebView(ctx: Context) : WebView(ctx) {
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        val hidden = visibility == View.GONE || visibility == View.INVISIBLE
+        if (hidden && Prefs.backgroundPlay) return
+        super.onWindowVisibilityChanged(visibility)
     }
 }

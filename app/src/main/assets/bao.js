@@ -270,10 +270,116 @@
   function refreshBookmarks() {
     var bs = document.querySelectorAll('.bao-bm');
     for (var i = 0; i < bs.length; i++) paintButton(bs[i]);
+    var ns = document.querySelectorAll('[data-bao-native]');
+    for (var j = 0; j < ns.length; j++) {
+      var info = infoForButton(ns[j]);
+      var on = !!(info && saved[info.id]);
+      if (on) ns[j].setAttribute('data-bao-saved', '1');
+      else ns[j].removeAttribute('data-bao-saved');
+    }
   }
 
+  /* Nút "Lưu" gốc của YouTube đòi đăng nhập -> chặn và lưu cục bộ trên máy */
+  function isSaveLabel(b) {
+    var s = ((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '')).toLowerCase().trim();
+    if (/^(lưu|save|xem sau|watch later)/.test(s)) return true;
+    var h = (b.outerHTML || '').slice(0, 600).toLowerCase();
+    return /bookmark|watch[-_ ]?later|playlist[-_ ]?add/.test(h);
+  }
+
+  function saveBtnFrom(node) {
+    var b = node && node.closest ? node.closest('button, [role="button"]') : null;
+    if (!b || b.classList.contains('bao-bm')) return null;
+    return isSaveLabel(b) ? b : null;
+  }
+
+  function findSaveBtnIn(el) {
+    var bs = el.querySelectorAll('button, [role="button"]');
+    for (var i = 0; i < bs.length; i++) {
+      if (!bs[i].classList.contains('bao-bm') && isSaveLabel(bs[i])) return bs[i];
+    }
+    return null;
+  }
+
+  function infoForButton(b) {
+    var item = b.closest(ITEM_SEL);
+    var info = item && itemInfo(item);
+    if (info) return info;
+    if (/^\/watch/.test(location.pathname)) {
+      var m = meta();
+      var id = videoId();
+      if (id) return { id: id, title: m.title, channel: m.artist };
+    }
+    return null;
+  }
+
+  var toastEl = null, toastTimer = 0;
+  function toast(msg) {
+    try {
+      if (!toastEl || !toastEl.isConnected) {
+        toastEl = document.createElement('div');
+        toastEl.setAttribute('style', 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);' +
+          'z-index:2147483647;background:rgba(30,30,30,.95);color:#fff;padding:10px 18px;border-radius:20px;' +
+          'font:14px sans-serif;pointer-events:none;transition:opacity .2s;opacity:0');
+        (document.body || document.documentElement).appendChild(toastEl);
+      }
+      toastEl.textContent = msg;
+      toastEl.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { toastEl.style.opacity = '0'; }, 1600);
+    } catch (e) {}
+  }
+
+  function toggleInfo(info) {
+    if (!info || !info.id || !window.BaoBridge) return;
+    var now = false;
+    try { now = window.BaoBridge.toggleSaved(JSON.stringify(info)); } catch (err) { return; }
+    if (now) saved[info.id] = true; else delete saved[info.id];
+    refreshBookmarks();
+    toast(now ? 'Đã lưu video' : 'Đã bỏ lưu video');
+  }
+
+  window.addEventListener('click', function (e) {
+    var b = saveBtnFrom(e.target);
+    if (!b) return;
+    var info = infoForButton(b);
+    if (!info) return; // không phải nút lưu video: để YouTube xử lý
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    toggleInfo(info);
+  }, true);
+
+  /* Tự đóng hộp thoại đòi đăng nhập / mở app YouTube */
+  function dismissSignIn() {
+    var cands = document.querySelectorAll('button, a, [role="button"]');
+    for (var i = 0; i < cands.length; i++) {
+      var t = (cands[i].textContent || '').trim();
+      if (t !== 'Hủy' && t !== 'Huỷ' && t !== 'Cancel' && t !== 'Không, cảm ơn') continue;
+      var p = cands[i];
+      for (var k = 0; k < 6 && p; k++) {
+        p = p.parentElement;
+        if (p && p.textContent && p.textContent.length < 500 && /đăng nhập|sign in/i.test(p.textContent)) {
+          try { cands[i].click(); } catch (e) {}
+          break;
+        }
+      }
+    }
+  }
+  setInterval(dismissSignIn, 1000);
+
   function addButton(el) {
-    if (el.getAttribute('data-bao-bm')) return;
+    var mark = el.getAttribute('data-bao-bm');
+    if (mark === 'native') return;
+    var native = findSaveBtnIn(el);
+    if (native) {
+      // Video đã có nút Lưu của YouTube: dùng luôn nút đó (đã bị chuyển sang lưu cục bộ)
+      var mine = el.querySelector('.bao-bm');
+      if (mine) mine.remove();
+      native.setAttribute('data-bao-native', '1');
+      el.setAttribute('data-bao-bm', 'native');
+      return;
+    }
+    if (mark) return;
     if (el.querySelector('[data-bao-bm]') || (el.parentNode && el.parentNode.closest &&
         el.parentNode.closest('[data-bao-bm]'))) return;
     if (!itemInfo(el)) return;
@@ -281,17 +387,11 @@
     var b = document.createElement('button');
     b.className = 'bao-bm';
     b.type = 'button';
-    b.setAttribute('aria-label', 'Lưu video');
+    b.setAttribute('aria-label', 'Đánh dấu video');
     b.addEventListener('click', function (e) {
       e.preventDefault();
       e.stopPropagation();
-      var info = itemInfo(el);
-      if (!info || !window.BaoBridge) return;
-      try {
-        if (window.BaoBridge.toggleSaved(JSON.stringify(info))) saved[info.id] = true;
-        else delete saved[info.id];
-      } catch (err) {}
-      refreshBookmarks();
+      toggleInfo(itemInfo(el));
     }, true);
     el.appendChild(b);
     paintButton(b);

@@ -123,3 +123,12 @@ html.bao-list .bao-bm {
   width: 30px;
   height: 30px;
 }
+
+/* Nút Lưu gốc của YouTube: tô cam khi video đã lưu cục bộ */
+[data-bao-saved] svg,
+[data-bao-saved] path,
+[data-bao-saved] yt-icon,
+[data-bao-saved] .yt-spec-icon-shape {
+  fill: #FF8A00 !important;
+  color: #FF8A00 !important;
+}
