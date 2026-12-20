@@ -226,13 +226,18 @@
   });
   setInterval(function () { report(false); }, 2000);
 
-  /* ------------------------------ Đã lưu: nút dấu trang trên từng video */
+  /* ------------------------------ Đã lưu: nút dấu trang cạnh tiêu đề video */
   var saved = {};
   var ITEM_SEL = 'ytm-media-item, ytm-video-with-context-renderer, ytm-compact-video-renderer';
-  var BM_PATH = 'M17,3H7c-1.1,0 -1.99,0.9 -1.99,2L5,21l7,-3 7,3V5c0,-1.1 -0.9,-2 -2,-2z';
+  var ACTION_SEL = 'button, [role="button"], yt-icon-button, c3-material-button, ytm-menu, ' +
+    'ytm-menu-renderer, .media-item-menu, .icon-button';
+  var BM_FILLED = 'M17,3H7c-1.1,0 -1.99,0.9 -1.99,2L5,21l7,-3 7,3V5c0,-1.1 -0.9,-2 -2,-2z';
+  var BM_OUTLINE = 'M17,3L7,3c-1.1,0 -1.99,0.9 -1.99,2L5,21l7,-3 7,3L19,5c0,-1.1 -0.9,-2 -2,-2z' +
+    'M17,18l-5,-2.18L7,18L7,5h10v13z';
+
   function bmSvg(on) {
-    return '<svg viewBox="0 0 24 24" width="20" height="20"><path fill="' + (on ? '#FF8A00' : '#FFFFFF') +
-      '" d="' + BM_PATH + '"/></svg>';
+    return '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="' + (on ? '#FF8A00' : 'currentColor') +
+      '" d="' + (on ? BM_FILLED : BM_OUTLINE) + '"/></svg>';
   }
 
   function setSavedIds(ids) {
@@ -260,7 +265,7 @@
   }
 
   function paintButton(b) {
-    var info = itemInfo(b.parentNode);
+    var info = b.__baoItem && itemInfo(b.__baoItem);
     var on = !!(info && saved[info.id]);
     if (b.__baoOn === on) return;
     b.__baoOn = on;
@@ -270,47 +275,6 @@
   function refreshBookmarks() {
     var bs = document.querySelectorAll('.bao-bm');
     for (var i = 0; i < bs.length; i++) paintButton(bs[i]);
-    var ns = document.querySelectorAll('[data-bao-native]');
-    for (var j = 0; j < ns.length; j++) {
-      var info = infoForButton(ns[j]);
-      var on = !!(info && saved[info.id]);
-      if (on) ns[j].setAttribute('data-bao-saved', '1');
-      else ns[j].removeAttribute('data-bao-saved');
-    }
-  }
-
-  /* Nút "Lưu" gốc của YouTube đòi đăng nhập -> chặn và lưu cục bộ trên máy */
-  function isSaveLabel(b) {
-    var s = ((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '')).toLowerCase().trim();
-    if (/^(lưu|save|xem sau|watch later)/.test(s)) return true;
-    var h = (b.outerHTML || '').slice(0, 600).toLowerCase();
-    return /bookmark|watch[-_ ]?later|playlist[-_ ]?add/.test(h);
-  }
-
-  function saveBtnFrom(node) {
-    var b = node && node.closest ? node.closest('button, [role="button"]') : null;
-    if (!b || b.classList.contains('bao-bm')) return null;
-    return isSaveLabel(b) ? b : null;
-  }
-
-  function findSaveBtnIn(el) {
-    var bs = el.querySelectorAll('button, [role="button"]');
-    for (var i = 0; i < bs.length; i++) {
-      if (!bs[i].classList.contains('bao-bm') && isSaveLabel(bs[i])) return bs[i];
-    }
-    return null;
-  }
-
-  function infoForButton(b) {
-    var item = b.closest(ITEM_SEL);
-    var info = item && itemInfo(item);
-    if (info) return info;
-    if (/^\/watch/.test(location.pathname)) {
-      var m = meta();
-      var id = videoId();
-      if (id) return { id: id, title: m.title, channel: m.artist };
-    }
-    return null;
   }
 
   var toastEl = null, toastTimer = 0;
@@ -339,6 +303,85 @@
     toast(now ? 'Đã lưu video' : 'Đã bỏ lưu video');
   }
 
+  /* Nút hành động gốc của YouTube (Lưu / ⋮) đòi đăng nhập: ẩn đi, thay bằng nút của BaoTube */
+  function isActionEl(n) {
+    if (n.classList.contains('bao-bm') || n.closest('.bao-bm')) return false;
+    if (n.closest('a[href]')) return false;                 // nằm trong link thumbnail/tiêu đề
+    if (n.querySelector('a[href], h3, .bao-bm')) return false; // vỏ bọc cả video, không phải nút
+    return true;
+  }
+
+  function hideNatives(el) {
+    var c = el.querySelectorAll(ACTION_SEL);
+    for (var i = 0; i < c.length; i++) {
+      if (isActionEl(c[i])) c[i].setAttribute('data-bao-hide', '1');
+    }
+  }
+
+  function addButton(el) {
+    if (el.getAttribute('data-bao-bm')) { hideNatives(el); return; } // nút gốc có thể hiện ra muộn
+    if (el.querySelector('[data-bao-bm]') || (el.parentNode && el.parentNode.closest &&
+        el.parentNode.closest('[data-bao-bm]'))) return;
+    if (!itemInfo(el)) return;
+    el.setAttribute('data-bao-bm', '1');
+    hideNatives(el);
+
+    var b = document.createElement('button');
+    b.className = 'bao-bm';
+    b.type = 'button';
+    b.setAttribute('aria-label', 'Đánh dấu video');
+    b.__baoItem = el;
+    b.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleInfo(itemInfo(el));
+    }, true);
+
+    // Đặt ở cuối hàng thông tin (bên phải tiêu đề); nếu không tìm thấy thì đặt góc dưới phải của video
+    var row = el.querySelector('.details');
+    if (row && row.querySelector('a[href*="/watch?v="]')) {
+      row.appendChild(b);
+    } else {
+      b.className += ' bao-bm-abs';
+      el.appendChild(b);
+    }
+    paintButton(b);
+  }
+
+  function scanItems() {
+    var els = document.querySelectorAll(ITEM_SEL);
+    for (var i = 0; i < els.length; i++) addButton(els[i]);
+    refreshBookmarks();
+  }
+  setInterval(scanItems, 1000);
+
+  /* Dự phòng: nút hành động còn sót trong video, hoặc nút "Lưu" gốc ở trang xem video */
+  function isSaveLabel(b) {
+    var s = ((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '')).toLowerCase().trim();
+    if (/^(lưu|save|xem sau|watch later)/.test(s)) return true;
+    var h = (b.outerHTML || '').slice(0, 600).toLowerCase();
+    return /bookmark|watch[-_ ]?later|playlist[-_ ]?add/.test(h);
+  }
+
+  function saveBtnFrom(node) {
+    var b = node && node.closest ? node.closest(ACTION_SEL) : null;
+    if (!b || !isActionEl(b)) return null;
+    if (b.closest(ITEM_SEL)) return b;
+    return isSaveLabel(b) ? b : null;
+  }
+
+  function infoForButton(b) {
+    var item = b.closest(ITEM_SEL);
+    var info = item && itemInfo(item);
+    if (info) return info;
+    if (/^\/watch/.test(location.pathname)) {
+      var m = meta();
+      var id = videoId();
+      if (id) return { id: id, title: m.title, channel: m.artist };
+    }
+    return null;
+  }
+
   window.addEventListener('click', function (e) {
     var b = saveBtnFrom(e.target);
     if (!b) return;
@@ -348,6 +391,14 @@
     e.stopImmediatePropagation();
     toggleInfo(info);
   }, true);
+
+  // Một số trang xử lý chạm ở touchend/pointerup: chặn luôn để YouTube không mở hộp thoại đăng nhập
+  ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup'].forEach(function (ev) {
+    window.addEventListener(ev, function (e) {
+      var b = saveBtnFrom(e.target);
+      if (b && infoForButton(b)) e.stopImmediatePropagation();
+    }, true);
+  });
 
   /* Tự đóng hộp thoại đòi đăng nhập / mở app YouTube */
   function dismissSignIn() {
@@ -365,44 +416,7 @@
       }
     }
   }
-  setInterval(dismissSignIn, 1000);
-
-  function addButton(el) {
-    var mark = el.getAttribute('data-bao-bm');
-    if (mark === 'native') return;
-    var native = findSaveBtnIn(el);
-    if (native) {
-      // Video đã có nút Lưu của YouTube: dùng luôn nút đó (đã bị chuyển sang lưu cục bộ)
-      var mine = el.querySelector('.bao-bm');
-      if (mine) mine.remove();
-      native.setAttribute('data-bao-native', '1');
-      el.setAttribute('data-bao-bm', 'native');
-      return;
-    }
-    if (mark) return;
-    if (el.querySelector('[data-bao-bm]') || (el.parentNode && el.parentNode.closest &&
-        el.parentNode.closest('[data-bao-bm]'))) return;
-    if (!itemInfo(el)) return;
-    el.setAttribute('data-bao-bm', '1');
-    var b = document.createElement('button');
-    b.className = 'bao-bm';
-    b.type = 'button';
-    b.setAttribute('aria-label', 'Đánh dấu video');
-    b.addEventListener('click', function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      toggleInfo(itemInfo(el));
-    }, true);
-    el.appendChild(b);
-    paintButton(b);
-  }
-
-  function scanItems() {
-    var els = document.querySelectorAll(ITEM_SEL);
-    for (var i = 0; i < els.length; i++) addButton(els[i]);
-    refreshBookmarks();
-  }
-  setInterval(scanItems, 1500);
+  setInterval(dismissSignIn, 400);
 
   /* ----------------------------------- Lệnh từ nút thông báo (phát/tạm dừng) */
   window.__baoCmd = function (c) {

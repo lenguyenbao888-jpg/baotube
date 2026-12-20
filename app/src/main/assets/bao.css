@@ -96,39 +96,34 @@ html.bao-list ytm-video-with-context-renderer .details {
   padding: 0 !important;
 }
 
-/* ---------- Nút dấu trang "Đã lưu" trên từng video ---------- */
+/* ---------- Nút dấu trang "Đã lưu": nằm cạnh tiêu đề, thay cho nút Lưu / ⋮ của YouTube ---------- */
+[data-bao-hide] {
+  display: none !important;
+}
+
 [data-bao-bm] {
   position: relative;
 }
 
 .bao-bm {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 6;
-  width: 34px;
-  height: 34px;
+  flex: 0 0 auto;
+  margin-left: auto;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.62);
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
+  color: var(--yt-spec-text-primary, #fff);
+  -webkit-tap-highlight-color: transparent;
 }
 
-html.bao-list .bao-bm {
-  top: 4px;
+/* Dự phòng khi không tìm thấy hàng thông tin: đặt ở góc dưới phải của video */
+.bao-bm-abs {
+  position: absolute;
   right: 4px;
-  width: 30px;
-  height: 30px;
-}
-
-/* Nút Lưu gốc của YouTube: tô cam khi video đã lưu cục bộ */
-[data-bao-saved] svg,
-[data-bao-saved] path,
-[data-bao-saved] yt-icon,
-[data-bao-saved] .yt-spec-icon-shape {
-  fill: #FF8A00 !important;
-  color: #FF8A00 !important;
+  bottom: 4px;
+  z-index: 6;
 }
