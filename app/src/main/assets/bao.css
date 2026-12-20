@@ -182,15 +182,109 @@ ytm-open-app-button-renderer {
 html {
   --bao-logo: url("data:image/png;base64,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");
 }
-/* Trang chủ (màn hình trống): logo ở giữa chỉ là biểu tượng, to hơn, không kèm chữ */
-html.bao-onhome [data-bao-logo]::before {
-  width: 64px;
-  height: 64px;
-  border-radius: 16px;
+/* Trang chủ (màn hình trống): logo YouTube ở giữa -> biểu tượng nhỏ + chữ BiEmTube */
+[data-bao-logo] {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  overflow: visible !important;
 }
-html.bao-onhome .bao-lt {
-  display: none !important;
+[data-bao-logo]::before {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 8px !important;
 }
 html.bao-onhome [data-bao-logo] {
   justify-content: center;
+}
+/* Trang trong (xem video, tìm kiếm…): logo YouTube gốc ẩn đi, thay bằng logo của BiEmTube cố định góc trên trái */
+html:not(.bao-onhome) [data-bao-logo] {
+  visibility: hidden !important;
+}
+#bao-brand {
+  position: fixed;
+  top: 8px;
+  left: 10px;
+  z-index: 2147483000;
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  border-radius: 18px;
+  background: rgba(0, 0, 0, 0.5);
+  font: 700 16px/1 sans-serif;
+  letter-spacing: -0.3px;
+  color: #fff;
+}
+#bao-brand::before {
+  content: "";
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--bao-logo) center / cover no-repeat;
+}
+#bao-brand b {
+  color: #12B35A;
+}
+html:not(.bao-onhome) #bao-brand {
+  display: flex;
+}
+/* Nút tìm kiếm của BiEmTube: chỉ hiện khi trang không có sẵn nút tìm kiếm ở góc trên */
+#bao-search {
+  position: fixed;
+  top: 7px;
+  right: 8px;
+  z-index: 2147483000;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+html.bao-needsearch #bao-search {
+  display: flex;
+}
+#bao-sbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2147483001;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  background: #000;
+}
+#bao-sbar.on {
+  display: flex;
+}
+#bao-sbar input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  border-radius: 20px;
+  border: 1px solid #2a2a2a;
+  background: #121212;
+  color: #fff;
+  padding: 0 14px;
+  font-size: 16px;
+}
+#bao-sbar button {
+  height: 40px;
+  min-width: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 20px;
+  background: #0C9448;
+  color: #fff;
+  font: 700 14px sans-serif;
+}
+#bao-sbar button.x {
+  background: #222;
 }
