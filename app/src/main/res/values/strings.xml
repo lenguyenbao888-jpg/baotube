@@ -14,6 +14,31 @@
     <string name="privacy_title">Không tài khoản. Không rườm rà.</string>
     <string name="privacy_note">BaoTube không cần đăng ký và không có máy chủ riêng. Cài đặt chỉ lưu trên máy của bạn. Ứng dụng mở trang YouTube di động trong một trình xem gọn nhẹ, nên điều khoản và chính sách quyền riêng tư của YouTube vẫn áp dụng với những gì bạn xem.</string>
 
+    <string name="tab_settings">Cài đặt</string>
+    <string name="tab_saved">Đã lưu</string>
+    <string name="tab_profile">Hồ sơ</string>
+
+    <string name="saved_empty_title">Chưa lưu video nào</string>
+    <string name="saved_step1">Trên video bất kỳ</string>
+    <string name="saved_step2">Bấm biểu tượng dấu trang để lưu</string>
+    <string name="saved_add_current">Lưu video đang phát</string>
+    <string name="saved_added">Đã lưu video</string>
+    <string name="saved_already">Video này đã được lưu rồi</string>
+    <string name="saved_none_playing">Chưa có video nào đang phát</string>
+
+    <string name="profile_guest">Khách</string>
+    <string name="profile_nickname">Biệt danh</string>
+    <string name="profile_nickname_hint">Ví dụ: Bao123</string>
+    <string name="profile_avatar">Ảnh đại diện</string>
+    <string name="profile_color">Màu nền</string>
+    <string name="profile_image_link">Hoặc link ảnh</string>
+    <string name="profile_image_hint">https://…</string>
+    <string name="profile_note">Hồ sơ chỉ lưu trên máy của bạn, không gửi đi đâu.</string>
+    <string name="profile_saved">Đã lưu hồ sơ</string>
+    <string name="profile_url_https">Link ảnh phải bắt đầu bằng https://</string>
+    <string name="btn_cancel">Huỷ</string>
+    <string name="btn_save">Lưu</string>
+
     <string name="notif_channel">Điều khiển phát video</string>
     <string name="notif_play">Phát</string>
     <string name="notif_pause">Tạm dừng</string>

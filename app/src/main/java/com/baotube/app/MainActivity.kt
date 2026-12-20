@@ -32,11 +32,12 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import kotlin.math.hypot
 
-class MainActivity : Activity() {
+class MainActivity : Activity(), SettingsPanel.Host {
 
     companion object {
         const val HOME = "https://m.youtube.com/?hl=vi&gl=VN"
@@ -65,6 +66,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
+        SavedStore.init(this)
         script = buildScript()
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor(BG)) }
@@ -191,11 +193,13 @@ class MainActivity : Activity() {
                 // WebView cũ không hỗ trợ document-start: chèn muộn hơn (script tự chống chạy hai lần)
                 if (!hasDocStartScript) view?.evaluateJavascript(script, null)
                 pushConfig()
+                pushSaved()
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 pushConfig()
+                pushSaved()
             }
 
             override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
@@ -306,6 +310,24 @@ class MainActivity : Activity() {
     inner class Bridge {
         @JavascriptInterface
         fun getConfig(): String = Prefs.toJson()
+
+        @JavascriptInterface
+        fun getSavedIds(): String = JSONArray(SavedStore.ids()).toString()
+
+        /** Bấm dấu trang trên một video: lưu hoặc bỏ lưu. Trả về true nếu giờ đã lưu. */
+        @JavascriptInterface
+        fun toggleSaved(json: String): Boolean {
+            return try {
+                val o = JSONObject(json)
+                val id = o.optString("id")
+                if (id.isEmpty()) return false
+                val now = SavedStore.toggle(SavedStore.Item(id, o.optString("title"), o.optString("channel")))
+                runOnUiThread { panel?.refreshSaved() }
+                now
+            } catch (e: Exception) {
+                false
+            }
+        }
 
         @JavascriptInterface
         fun onMedia(json: String) {
@@ -439,6 +461,7 @@ class MainActivity : Activity() {
             if (r - l != oldR - oldL || b - t != oldB - oldT) placeFab()
         }
         root.post { placeFab() }
+        applyFabColor()
     }
 
     private fun placeFab() {
@@ -464,21 +487,51 @@ class MainActivity : Activity() {
     }
 
     private fun openSettings() {
-        val p = panel ?: SettingsPanel(
-            this,
-            onChange = { key -> onSettingChanged(key) },
-            onHome = { web.loadUrl(HOME) },
-            onReload = { web.reload() }
-        ).also {
+        val p = panel ?: SettingsPanel(this, this).also {
             panel = it
             root.addView(it, FrameLayout.LayoutParams(MATCH, MATCH))
         }
         p.show()
     }
 
-    private fun onSettingChanged(key: String) {
+    // ------------------------------------------------- SettingsPanel.Host
+
+    override fun onSettingChanged(key: String) {
         pushConfig()
         // Bật lại chặn quảng cáo: tải lại để video đang mở được xử lý từ đầu
         if (key == "blockAds" && Prefs.blockAds) web.reload()
+    }
+
+    override fun goHome() {
+        web.loadUrl(HOME)
+    }
+
+    override fun reloadPage() {
+        web.reload()
+    }
+
+    override fun openVideo(id: String) {
+        web.loadUrl("https://m.youtube.com/watch?v=$id&hl=vi")
+    }
+
+    override fun savedChanged() {
+        pushSaved()
+    }
+
+    override fun profileChanged() {
+        applyFabColor()
+    }
+
+    /** Nút nổi lấy màu theo màu nền trong Hồ sơ. */
+    private fun applyFabColor() {
+        val c = (PROFILE_COLORS[Prefs.colorIdx] and 0x00FFFFFF) or (0xE6 shl 24)
+        (fab.background as? GradientDrawable)?.setColor(c)
+    }
+
+    /** Báo cho trang biết video nào đã lưu để tô sáng nút dấu trang. */
+    private fun pushSaved() {
+        web.evaluateJavascript(
+            "window.__baoSetSaved&&window.__baoSetSaved(${JSONArray(SavedStore.ids())})", null
+        )
     }
 }

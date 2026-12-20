@@ -6,29 +6,49 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.text.Editable
+import android.text.InputType
 import android.text.SpannableString
 import android.text.Spanned
+import android.text.TextUtils
+import android.text.TextWatcher
 import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.View
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 
-/** Ngăn kéo cài đặt trượt từ cạnh trái, mở bằng nút nổi. */
+/**
+ * Ngăn kéo trượt từ cạnh trái, mở bằng nút nổi. Ba tab: Cài đặt, Đã lưu, Hồ sơ.
+ * Mọi dữ liệu chỉ lưu trên máy.
+ */
 @SuppressLint("ViewConstructor")
 class SettingsPanel(
     private val activity: Activity,
-    private val onChange: (String) -> Unit,
-    private val onHome: () -> Unit,
-    private val onReload: () -> Unit
+    private val host: Host
 ) : FrameLayout(activity) {
+
+    /** MainActivity cài đặt các hàm này để panel điều khiển WebView. */
+    interface Host {
+        fun onSettingChanged(key: String)
+        fun goHome()
+        fun reloadPage()
+        fun openVideo(id: String)
+        fun savedChanged()
+        fun profileChanged()
+    }
 
     private val orange = Color.parseColor("#FF8A00")
     private val red = Color.parseColor("#FF3D2E")
+    private val dimWhite = Color.parseColor("#99FFFFFF")
 
     var isOpen = false
         private set
@@ -37,9 +57,28 @@ class SettingsPanel(
     private val drawer: LinearLayout
     private val drawerWidth: Int
 
+    private val pages = ArrayList<View>()
+    private val tabViews = ArrayList<LinearLayout>()
+
+    private lateinit var headerAvatar: AvatarView
+    private lateinit var headerName: TextView
+
+    private lateinit var savedList: LinearLayout
+    private lateinit var savedEmpty: View
+
+    private lateinit var previewAvatar: AvatarView
+    private lateinit var nickEdit: EditText
+    private lateinit var urlEdit: EditText
+    private val emojiButtons = ArrayList<TextView>()
+    private val colorDots = ArrayList<View>()
+    private var selEmoji = 0
+    private var selColor = 0
+
+    private var page = 0
+
     init {
-        visibility = GONE
-        drawerWidth = minOf(dp(340), (resources.displayMetrics.widthPixels * 0.86f).toInt())
+        visibility = View.GONE
+        drawerWidth = minOf(dp(340), (resources.displayMetrics.widthPixels * 0.88f).toInt())
 
         scrim = View(activity).apply {
             setBackgroundColor(Color.argb(153, 0, 0, 0))
@@ -57,46 +96,20 @@ class SettingsPanel(
                 val r = dp(24).toFloat()
                 cornerRadii = floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
             }
-            setPadding(dp(20), dp(20), dp(20), dp(16))
+            setPadding(dp(20), dp(18), dp(20), dp(14))
         }
         addView(drawer, LayoutParams(drawerWidth, MATCH))
 
-        drawer.addView(buildTitle(), LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) })
+        drawer.addView(buildHeader(), LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) })
 
-        val list = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        addRow(list, R.string.set_block_ads, "blockAds", { Prefs.blockAds }) { Prefs.blockAds = it }
-        addRow(list, R.string.set_bg_play, "backgroundPlay", { Prefs.backgroundPlay }) { Prefs.backgroundPlay = it }
-        addRow(list, R.string.set_shorts, "showShorts", { Prefs.showShorts }) { Prefs.showShorts = it }
-        addRow(list, R.string.set_comments, "showComments", { Prefs.showComments }) { Prefs.showComments = it }
-        addRow(list, R.string.set_you_tab, "showYou", { Prefs.showYou }) { Prefs.showYou = it }
-        addRow(list, R.string.set_list_layout, "listLayout", { Prefs.listLayout }) { Prefs.listLayout = it }
+        val content = FrameLayout(activity)
+        pages.add(buildSettingsPage())
+        pages.add(buildSavedPage())
+        pages.add(buildProfilePage())
+        for (p in pages) content.addView(p, LayoutParams(MATCH, MATCH))
+        drawer.addView(content, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
-        val scroll = ScrollView(activity).apply { addView(list) }
-        drawer.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
-
-        val buttons = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(pill(activity.getString(R.string.btn_home)) { hide(); onHome() },
-                LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(6) })
-            addView(pill(activity.getString(R.string.btn_reload)) { hide(); onReload() },
-                LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(6) })
-        }
-        drawer.addView(buttons, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
-
-        val privacyTitle = TextView(activity).apply {
-            setText(R.string.privacy_title)
-            setTextColor(orange)
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-        }
-        drawer.addView(privacyTitle, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(14) })
-
-        val privacy = TextView(activity).apply {
-            setText(R.string.privacy_note)
-            setTextColor(Color.parseColor("#99FFFFFF"))
-            textSize = 11.5f
-        }
-        drawer.addView(privacy, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(4) })
+        drawer.addView(buildTabs(), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
 
         val footer = TextView(activity).apply {
             text = "BaoTube · v" + versionName()
@@ -104,13 +117,20 @@ class SettingsPanel(
             textSize = 11f
             gravity = Gravity.CENTER
         }
-        drawer.addView(footer, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
+        drawer.addView(footer, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
+
+        loadProfileIntoFields()
+        refreshHeader()
+        showPage(0)
     }
+
+    // ------------------------------------------------------------------ mở / đóng
 
     fun show() {
         if (isOpen) return
         isOpen = true
-        visibility = VISIBLE
+        visibility = View.VISIBLE
+        if (page == 1) refreshSaved()
         scrim.alpha = 0f
         scrim.animate().alpha(1f).setDuration(180).start()
         drawer.translationX = -drawerWidth.toFloat()
@@ -120,33 +140,137 @@ class SettingsPanel(
     fun hide() {
         if (!isOpen) return
         isOpen = false
+        hideKeyboard()
         scrim.animate().alpha(0f).setDuration(160).start()
         drawer.animate().translationX(-drawerWidth.toFloat()).setDuration(200)
-            .withEndAction { if (!isOpen) visibility = GONE }
+            .withEndAction { if (!isOpen) visibility = View.GONE }
             .start()
     }
 
-    private fun buildTitle(): View {
+    private fun showPage(i: Int) {
+        page = i
+        for (idx in pages.indices) {
+            pages[idx].visibility = if (idx == i) View.VISIBLE else View.GONE
+        }
+        for (idx in tabViews.indices) {
+            val t = tabViews[idx]
+            val sel = idx == i
+            t.background = if (sel) GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(Color.parseColor("#33FF8A00"))
+            } else null
+            val c = if (sel) orange else dimWhite
+            (t.getChildAt(0) as ImageView).setColorFilter(c)
+            (t.getChildAt(1) as TextView).setTextColor(c)
+        }
+        if (i == 1) refreshSaved()
+        if (i != 2) hideKeyboard()
+    }
+
+    // ------------------------------------------------------------------ đầu + tab
+
+    private fun buildHeader(): View {
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val icon = ImageView(activity).apply {
-            setImageResource(R.drawable.ic_play)
-            setColorFilter(orange)
-        }
-        row.addView(icon, LinearLayout.LayoutParams(dp(28), dp(28)))
+        headerAvatar = AvatarView(activity)
+        row.addView(headerAvatar, LinearLayout.LayoutParams(dp(40), dp(40)))
 
+        val col = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         val s = SpannableString("BaoTube")
         s.setSpan(ForegroundColorSpan(Color.WHITE), 0, 3, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         s.setSpan(ForegroundColorSpan(red), 3, 7, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        val name = TextView(activity).apply {
+        val title = TextView(activity).apply {
             text = s
-            textSize = 24f
+            textSize = 22f
             typeface = Typeface.DEFAULT_BOLD
         }
-        row.addView(name, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(6) })
+        headerName = TextView(activity).apply {
+            setTextColor(dimWhite)
+            textSize = 12f
+        }
+        col.addView(title)
+        col.addView(headerName)
+        row.addView(col, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(12) })
         return row
+    }
+
+    private fun refreshHeader() {
+        headerAvatar.set(PROFILE_EMOJIS[Prefs.avatarIdx], PROFILE_COLORS[Prefs.colorIdx], Prefs.avatarUrl)
+        headerName.text = Prefs.nickname.ifEmpty { activity.getString(R.string.profile_guest) }
+    }
+
+    private fun buildTabs(): View {
+        val bar = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = GradientDrawable().apply {
+                cornerRadius = dp(22).toFloat()
+                setColor(Color.parseColor("#22FFFFFF"))
+            }
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        val icons = intArrayOf(R.drawable.ic_gear, R.drawable.ic_bookmark, R.drawable.ic_person)
+        val labels = intArrayOf(R.string.tab_settings, R.string.tab_saved, R.string.tab_profile)
+        for (i in icons.indices) {
+            val tab = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(8), dp(4), dp(8))
+                setOnClickListener { showPage(i) }
+            }
+            val iv = ImageView(activity).apply { setImageResource(icons[i]) }
+            val tv = TextView(activity).apply {
+                setText(labels[i])
+                textSize = 11f
+                gravity = Gravity.CENTER
+            }
+            tab.addView(iv, LinearLayout.LayoutParams(dp(22), dp(22)))
+            tab.addView(tv, LinearLayout.LayoutParams(WRAP, WRAP))
+            tabViews.add(tab)
+            bar.addView(tab, LinearLayout.LayoutParams(0, WRAP, 1f))
+        }
+        return bar
+    }
+
+    // ------------------------------------------------------------------ tab Cài đặt
+
+    private fun buildSettingsPage(): View {
+        val list = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        addRow(list, R.string.set_block_ads, "blockAds", { Prefs.blockAds }) { Prefs.blockAds = it }
+        addRow(list, R.string.set_bg_play, "backgroundPlay", { Prefs.backgroundPlay }) { Prefs.backgroundPlay = it }
+        addRow(list, R.string.set_shorts, "showShorts", { Prefs.showShorts }) { Prefs.showShorts = it }
+        addRow(list, R.string.set_comments, "showComments", { Prefs.showComments }) { Prefs.showComments = it }
+        addRow(list, R.string.set_you_tab, "showYou", { Prefs.showYou }) { Prefs.showYou = it }
+        addRow(list, R.string.set_list_layout, "listLayout", { Prefs.listLayout }) { Prefs.listLayout = it }
+
+        val buttons = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        buttons.addView(
+            pill(activity.getString(R.string.btn_home), false) { hide(); host.goHome() },
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(6) }
+        )
+        buttons.addView(
+            pill(activity.getString(R.string.btn_reload), false) { hide(); host.reloadPage() },
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(6) }
+        )
+        list.addView(buttons, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(14) })
+
+        val privacyTitle = TextView(activity).apply {
+            setText(R.string.privacy_title)
+            setTextColor(orange)
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        list.addView(privacyTitle, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(14) })
+
+        val privacy = TextView(activity).apply {
+            setText(R.string.privacy_note)
+            setTextColor(Color.parseColor("#99FFFFFF"))
+            textSize = 11.5f
+        }
+        list.addView(privacy, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(4) })
+
+        return ScrollView(activity).apply { addView(list) }
     }
 
     private fun addRow(
@@ -175,7 +299,7 @@ class SettingsPanel(
             trackTintList = ColorStateList(states, intArrayOf(Color.parseColor("#66FF8A00"), Color.parseColor("#44FFFFFF")))
             setOnCheckedChangeListener { _, checked ->
                 set(checked)
-                onChange(key)
+                host.onSettingChanged(key)
             }
         }
         row.addView(sw)
@@ -185,19 +309,346 @@ class SettingsPanel(
         parent.addView(line, LinearLayout.LayoutParams(MATCH, 1))
     }
 
-    private fun pill(label: String, onClick: () -> Unit): TextView = TextView(activity).apply {
+    // ------------------------------------------------------------------ tab Đã lưu
+
+    private fun buildSavedPage(): View {
+        val col = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+
+        col.addView(
+            pill(activity.getString(R.string.saved_add_current), true) { saveCurrent() },
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) }
+        )
+
+        savedEmpty = buildEmptyState()
+        col.addView(savedEmpty, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        savedList = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(activity).apply { addView(savedList) }
+        col.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        return col
+    }
+
+    private fun buildEmptyState(): View {
+        val box = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(0, dp(24), 0, dp(12))
+        }
+        val icon = ImageView(activity).apply {
+            setImageResource(R.drawable.ic_bookmark)
+            setColorFilter(orange)
+        }
+        box.addView(icon, LinearLayout.LayoutParams(dp(44), dp(44)))
+
+        val title = TextView(activity).apply {
+            setText(R.string.saved_empty_title)
+            setTextColor(Color.WHITE)
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        }
+        box.addView(title, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(10); bottomMargin = dp(12) })
+        box.addView(step("1", R.string.saved_step1))
+        box.addView(step("2", R.string.saved_step2))
+        return box
+    }
+
+    private fun step(n: String, textRes: Int): View {
+        val row = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        val badge = TextView(activity).apply {
+            text = n
+            setTextColor(Color.parseColor("#1A1A1A"))
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(orange)
+            }
+        }
+        row.addView(badge, LinearLayout.LayoutParams(dp(22), dp(22)))
+        val tv = TextView(activity).apply {
+            setText(textRes)
+            setTextColor(Color.parseColor("#CCFFFFFF"))
+            textSize = 14f
+        }
+        row.addView(tv, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(10) })
+        return row
+    }
+
+    /** Dựng lại danh sách video đã lưu. */
+    fun refreshSaved() {
+        val items = SavedStore.list()
+        savedList.removeAllViews()
+        savedEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+        for (item in items) savedList.addView(savedRow(item), LinearLayout.LayoutParams(MATCH, WRAP))
+    }
+
+    private fun savedRow(item: SavedStore.Item): View {
+        val row = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6), 0, dp(6))
+            setOnClickListener {
+                hide()
+                host.openVideo(item.id)
+            }
+        }
+        val thumb = ImageView(activity).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                setColor(Color.parseColor("#22FFFFFF"))
+            }
+            clipToOutline = true
+        }
+        ThumbLoader.load("https://i.ytimg.com/vi/${item.id}/mqdefault.jpg", thumb)
+        row.addView(thumb, LinearLayout.LayoutParams(dp(96), dp(54)))
+
+        val col = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        val title = TextView(activity).apply {
+            text = item.title.ifEmpty { "Video " + item.id }
+            setTextColor(Color.WHITE)
+            textSize = 13.5f
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        col.addView(title)
+        if (item.channel.isNotEmpty()) {
+            val ch = TextView(activity).apply {
+                text = item.channel
+                setTextColor(dimWhite)
+                textSize = 11.5f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            col.addView(ch)
+        }
+        row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(10); rightMargin = dp(4) })
+
+        val del = ImageView(activity).apply {
+            setImageResource(R.drawable.ic_close)
+            setColorFilter(dimWhite)
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+            setOnClickListener {
+                SavedStore.remove(item.id)
+                refreshSaved()
+                host.savedChanged()
+            }
+        }
+        row.addView(del, LinearLayout.LayoutParams(dp(34), dp(34)))
+        return row
+    }
+
+    private fun saveCurrent() {
+        val id = Media.videoId
+        if (id.isEmpty()) {
+            toast(R.string.saved_none_playing)
+            return
+        }
+        if (SavedStore.isSaved(id)) {
+            toast(R.string.saved_already)
+            return
+        }
+        SavedStore.add(SavedStore.Item(id, Media.title, Media.artist))
+        refreshSaved()
+        host.savedChanged()
+        toast(R.string.saved_added)
+    }
+
+    // ------------------------------------------------------------------ tab Hồ sơ
+
+    private fun buildProfilePage(): View {
+        val col = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+
+        previewAvatar = AvatarView(activity)
+        col.addView(
+            previewAvatar,
+            LinearLayout.LayoutParams(dp(64), dp(64)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(4)
+            }
+        )
+
+        col.addView(label(R.string.profile_nickname))
+        nickEdit = edit(R.string.profile_nickname_hint, InputType.TYPE_CLASS_TEXT)
+        col.addView(nickEdit, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        col.addView(label(R.string.profile_avatar))
+        val emojiRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        for (i in PROFILE_EMOJIS.indices) {
+            val tv = TextView(activity).apply {
+                text = PROFILE_EMOJIS[i]
+                textSize = 22f
+                gravity = Gravity.CENTER
+                setOnClickListener {
+                    selEmoji = i
+                    updateSelection()
+                }
+            }
+            emojiButtons.add(tv)
+            emojiRow.addView(tv, LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(6) })
+        }
+        col.addView(HorizontalScrollView(activity).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(emojiRow)
+        })
+
+        col.addView(label(R.string.profile_color))
+        val colorRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        for (i in PROFILE_COLORS.indices) {
+            val dot = View(activity).apply {
+                setOnClickListener {
+                    selColor = i
+                    updateSelection()
+                }
+            }
+            colorDots.add(dot)
+            colorRow.addView(dot, LinearLayout.LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(10) })
+        }
+        col.addView(HorizontalScrollView(activity).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(colorRow)
+        })
+
+        col.addView(label(R.string.profile_image_link))
+        urlEdit = edit(R.string.profile_image_hint, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        col.addView(urlEdit, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        val buttons = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        buttons.addView(
+            pill(activity.getString(R.string.btn_cancel), false) {
+                loadProfileIntoFields()
+                hideKeyboard()
+            },
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(6) }
+        )
+        buttons.addView(
+            pill(activity.getString(R.string.btn_save), true) { saveProfile() },
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(6) }
+        )
+        col.addView(buttons, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(16) })
+
+        val note = TextView(activity).apply {
+            setText(R.string.profile_note)
+            setTextColor(Color.parseColor("#80FFFFFF"))
+            textSize = 11.5f
+        }
+        col.addView(note, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
+
+        val watcher = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) { updatePreview() }
+        }
+        urlEdit.addTextChangedListener(watcher)
+
+        return ScrollView(activity).apply { addView(col) }
+    }
+
+    private fun loadProfileIntoFields() {
+        nickEdit.setText(Prefs.nickname)
+        urlEdit.setText(Prefs.avatarUrl)
+        selEmoji = Prefs.avatarIdx
+        selColor = Prefs.colorIdx
+        updateSelection()
+    }
+
+    private fun saveProfile() {
+        val url = urlEdit.text.toString().trim()
+        Prefs.nickname = nickEdit.text.toString().trim()
+        Prefs.avatarIdx = selEmoji
+        Prefs.colorIdx = selColor
+        Prefs.avatarUrl = if (url.startsWith("https://")) url else ""
+        hideKeyboard()
+        refreshHeader()
+        host.profileChanged()
+        toast(if (url.isNotEmpty() && !url.startsWith("https://")) R.string.profile_url_https else R.string.profile_saved)
+    }
+
+    private fun updateSelection() {
+        for (i in emojiButtons.indices) {
+            emojiButtons[i].background = if (i == selEmoji) ring(Color.TRANSPARENT) else null
+        }
+        for (i in colorDots.indices) {
+            colorDots[i].background = if (i == selColor) ring(PROFILE_COLORS[i]) else dot(PROFILE_COLORS[i])
+        }
+        updatePreview()
+    }
+
+    private fun updatePreview() {
+        previewAvatar.set(PROFILE_EMOJIS[selEmoji], PROFILE_COLORS[selColor], urlEdit.text.toString().trim())
+    }
+
+    private fun dot(color: Int) = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(color)
+    }
+
+    /** Vòng cam bao quanh mục đang chọn. */
+    private fun ring(fill: Int) = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(fill)
+        setStroke(dp(3), Color.WHITE)
+    }
+
+    // ------------------------------------------------------------------ tiện ích
+
+    private fun label(res: Int): TextView = TextView(activity).apply {
+        setText(res)
+        setTextColor(Color.parseColor("#B3FFFFFF"))
+        textSize = 13f
+        typeface = Typeface.DEFAULT_BOLD
+        setPadding(0, dp(12), 0, dp(6))
+    }
+
+    private fun edit(hintRes: Int, type: Int): EditText = EditText(activity).apply {
+        setHint(hintRes)
+        setTextColor(Color.WHITE)
+        setHintTextColor(Color.parseColor("#66FFFFFF"))
+        textSize = 15f
+        inputType = type
+        setSingleLine(true)
+        setPadding(dp(14), dp(10), dp(14), dp(10))
+        background = GradientDrawable().apply {
+            cornerRadius = dp(14).toFloat()
+            setColor(Color.parseColor("#22FFFFFF"))
+            setStroke(dp(1), Color.parseColor("#33FFFFFF"))
+        }
+    }
+
+    private fun pill(label: String, solid: Boolean, onClick: () -> Unit): TextView = TextView(activity).apply {
         text = label
-        setTextColor(orange)
+        setTextColor(if (solid) Color.parseColor("#1A1A1A") else orange)
         textSize = 14f
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
         setPadding(dp(8), dp(10), dp(8), dp(10))
         background = GradientDrawable().apply {
             cornerRadius = dp(20).toFloat()
-            setStroke(dp(1), orange)
-            setColor(Color.parseColor("#14FF8A00"))
+            if (solid) {
+                setColor(orange)
+            } else {
+                setStroke(dp(1), orange)
+                setColor(Color.parseColor("#14FF8A00"))
+            }
         }
         setOnClickListener { onClick() }
+    }
+
+    private fun toast(res: Int) {
+        Toast.makeText(activity, res, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun hideKeyboard() {
+        val imm = activity.getSystemService(InputMethodManager::class.java)
+        imm?.hideSoftInputFromWindow(windowToken, 0)
+        nickEdit.clearFocus()
+        urlEdit.clearFocus()
     }
 
     @Suppress("DEPRECATION")

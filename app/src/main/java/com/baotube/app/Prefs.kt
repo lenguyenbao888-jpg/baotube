@@ -47,6 +47,23 @@ object Prefs {
         get() = sp.getFloat("fabY", 0.35f)
         set(v) = sp.edit().putFloat("fabY", v).apply()
 
+    /** Hồ sơ: chỉ lưu trên máy. */
+    var nickname: String
+        get() = sp.getString("nickname", "") ?: ""
+        set(v) = sp.edit().putString("nickname", v).apply()
+
+    var avatarIdx: Int
+        get() = sp.getInt("avatarIdx", 0).coerceIn(0, PROFILE_EMOJIS.size - 1)
+        set(v) = sp.edit().putInt("avatarIdx", v).apply()
+
+    var colorIdx: Int
+        get() = sp.getInt("colorIdx", 0).coerceIn(0, PROFILE_COLORS.size - 1)
+        set(v) = sp.edit().putInt("colorIdx", v).apply()
+
+    var avatarUrl: String
+        get() = sp.getString("avatarUrl", "") ?: ""
+        set(v) = sp.edit().putString("avatarUrl", v).apply()
+
     fun toJson(): String = JSONObject()
         .put("blockAds", blockAds)
         .put("backgroundPlay", backgroundPlay)

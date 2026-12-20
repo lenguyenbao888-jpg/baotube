@@ -7,6 +7,7 @@ class BaoApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)
+        SavedStore.init(this)
         // Để WebView gửi Accept-Language tiếng Việt
         Locale.setDefault(VI)
     }

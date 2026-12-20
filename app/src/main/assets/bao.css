@@ -95,3 +95,31 @@ html.bao-list ytm-video-with-context-renderer .details {
   min-width: 0;
   padding: 0 !important;
 }
+
+/* ---------- Nút dấu trang "Đã lưu" trên từng video ---------- */
+[data-bao-bm] {
+  position: relative;
+}
+
+.bao-bm {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 6;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html.bao-list .bao-bm {
+  top: 4px;
+  right: 4px;
+  width: 30px;
+  height: 30px;
+}

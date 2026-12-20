@@ -12,7 +12,9 @@ Không cần tài khoản, không có máy chủ riêng, cài đặt chỉ lưu 
 | Điều khiển trên thông báo | `PlaybackService` hiện tiêu đề, ảnh thumbnail, nút phát/tạm dừng (kèm MediaSession cho màn hình khoá) |
 | Không Shorts, không bình luận, không tab "Bạn" | CSS trong `assets/bao.css`, bật lại được trong Cài đặt |
 | Dạng danh sách | CSS thu nhỏ thumbnail sang trái, bật/tắt trong Cài đặt |
-| Nút cài đặt nổi | Kéo được, tự dính vào cạnh trái/phải, chạm để mở ngăn Cài đặt |
+| Đã lưu | Nút dấu trang trên từng video trong danh sách, nút "Lưu video đang phát", danh sách video đã lưu (chạm để mở, ✕ để xoá). Lưu trên máy (`SavedStore.kt`) |
+| Hồ sơ | Biệt danh, ảnh đại diện (biểu tượng hoặc link ảnh https), màu nền. Màu nền cũng đổi màu nút nổi. Lưu trên máy |
+| Nút cài đặt nổi | Kéo được, tự dính vào cạnh trái/phải, chạm để mở ngăn với ba tab: Cài đặt, Đã lưu, Hồ sơ |
 
 ## Build ra APK
 
