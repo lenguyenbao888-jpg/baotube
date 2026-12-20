@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">BaoTube</string>
+    <string name="app_name">BiEmTube</string>
 
     <string name="settings_title">Cài đặt</string>
     <string name="set_block_ads">Chặn quảng cáo</string>
@@ -12,11 +12,11 @@
     <string name="btn_home">Trang chủ</string>
     <string name="btn_reload">Tải lại</string>
     <string name="privacy_title">Không tài khoản. Không rườm rà.</string>
-    <string name="privacy_note">BaoTube không cần đăng ký và không có máy chủ riêng. Cài đặt chỉ lưu trên máy của bạn. Ứng dụng mở trang YouTube di động trong một trình xem gọn nhẹ, nên điều khoản và chính sách quyền riêng tư của YouTube vẫn áp dụng với những gì bạn xem.</string>
+    <string name="privacy_note">BiEmTube không cần đăng ký và không có máy chủ riêng. Cài đặt chỉ lưu trên máy của bạn. Ứng dụng mở trang YouTube di động trong một trình xem gọn nhẹ, nên điều khoản và chính sách quyền riêng tư của YouTube vẫn áp dụng với những gì bạn xem.</string>
 
     <string name="tab_settings">Cài đặt</string>
     <string name="tab_saved">Đã lưu</string>
-    <string name="tab_profile">Hồ sơ</string>
+    <string name="tab_profile">Cá nhân</string>
 
     <string name="saved_empty_title">Chưa lưu video nào</string>
     <string name="saved_step1">Trên video bất kỳ</string>
@@ -33,8 +33,8 @@
     <string name="profile_color">Màu nền</string>
     <string name="profile_image_link">Hoặc link ảnh</string>
     <string name="profile_image_hint">https://…</string>
-    <string name="profile_note">Hồ sơ chỉ lưu trên máy của bạn, không gửi đi đâu.</string>
-    <string name="profile_saved">Đã lưu hồ sơ</string>
+    <string name="profile_note">Thông tin cá nhân chỉ lưu trên máy của bạn, không gửi đi đâu.</string>
+    <string name="profile_saved">Đã lưu thông tin cá nhân</string>
     <string name="profile_url_https">Link ảnh phải bắt đầu bằng https://</string>
     <string name="btn_cancel">Huỷ</string>
     <string name="btn_save">Lưu</string>

@@ -1,5 +1,5 @@
 /*
- * BaoTube – script chạy trong trang m.youtube.com
+ * BiEmTube – script chạy trong trang m.youtube.com
  *  1. Chặn quảng cáo (xoá dữ liệu quảng cáo khỏi JSON + tự bỏ qua nếu vẫn lọt)
  *  2. Phát nền (giả trạng thái "đang hiển thị" để YouTube không tự tạm dừng)
  *  3. Báo thông tin video đang phát về app để hiện thông báo điều khiển
@@ -237,7 +237,7 @@
   var WATCH_A = 'a[href*="/watch?v="]';
 
   function bmSvg(on) {
-    return '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="' + (on ? '#FF8A00' : 'currentColor') +
+    return '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="' + (on ? '#12B35A' : 'currentColor') +
       '" d="' + (on ? BM_FILLED : BM_OUTLINE) + '"/></svg>';
   }
 
@@ -311,7 +311,7 @@
     toast(now ? 'Đã lưu video' : 'Đã bỏ lưu video');
   }
 
-  /* Nút hành động gốc của YouTube (⋮ / Lưu) đòi đăng nhập: ẩn đi, thay bằng nút của BaoTube */
+  /* Nút hành động gốc của YouTube (⋮ / Lưu) đòi đăng nhập: ẩn đi, thay bằng nút của BiEmTube */
   function isActionEl(n) {
     if (n.classList.contains('bao-bm') || n.closest('.bao-bm')) return false;
     if (n.closest('a[href]')) return false;                       // nằm trong link thumbnail/tiêu đề
@@ -536,7 +536,7 @@
   setInterval(markComments, 1200);
 
 
-  /* Thay logo YouTube ở thanh trên cùng bằng BaoTube */
+  /* Thay logo YouTube ở thanh trên cùng bằng BiEmTube */
   function markLogo() {
     var c = document.querySelectorAll('ytm-home-logo, ytm-topbar-logo-renderer, .mobile-topbar-logo, ' +
       'a[aria-label="YouTube"], a[href="/"], [aria-label="Trang chủ YouTube"]');
@@ -547,6 +547,15 @@
       if (r.height === 0 || r.top > 70 || r.height > 70) continue;
       if (!el.querySelector('svg, img, c3-icon, yt-icon, .yt-icon') && !/youtube/i.test(txt(el))) continue;
       el.setAttribute('data-bao-logo', '1');
+    }
+    var L = document.querySelectorAll('[data-bao-logo]');
+    for (var j = 0; j < L.length; j++) {
+      if (!L[j].querySelector('.bao-lt')) {
+        var sp = document.createElement('span');
+        sp.className = 'bao-lt';
+        sp.innerHTML = 'BiEm<b>Tube</b>';
+        L[j].appendChild(sp);
+      }
     }
   }
   setInterval(markLogo, 1000);

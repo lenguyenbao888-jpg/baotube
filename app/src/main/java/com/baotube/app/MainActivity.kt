@@ -41,7 +41,7 @@ class MainActivity : Activity(), SettingsPanel.Host {
 
     companion object {
         const val HOME = "https://m.youtube.com/?hl=vi&gl=VN"
-        private const val BG = "#0F0F0F"
+        private const val BG = "#000000"
         private val ALLOWED_DOMAINS = listOf(
             "youtube.com", "youtube-nocookie.com", "google.com", "gstatic.com",
             "ytimg.com", "googlevideo.com", "googleapis.com", "ggpht.com", "googleusercontent.com"
@@ -65,6 +65,12 @@ class MainActivity : Activity(), SettingsPanel.Host {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 28) {
+            // Cho nội dung tràn cả vùng tai thỏ / camera ở mép màn hình
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
         Prefs.init(this)
         SavedStore.init(this)
         script = buildScript()
@@ -73,6 +79,7 @@ class MainActivity : Activity(), SettingsPanel.Host {
         web = BgWebView(this)
         root.addView(web, FrameLayout.LayoutParams(MATCH, MATCH))
         setContentView(root)
+        applySystemBars()
 
         setupWebView()
         buildFab()
@@ -94,6 +101,11 @@ class MainActivity : Activity(), SettingsPanel.Host {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         web.saveState(outState)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applySystemBars()
     }
 
     override fun onResume() {
@@ -290,7 +302,7 @@ class MainActivity : Activity(), SettingsPanel.Host {
         val html = "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head>" +
             "<body style='background:#0F0F0F;color:#fff;font-family:sans-serif;text-align:center;padding:48px 24px'>" +
             "<h2>${getString(R.string.err_title)}</h2><p>${getString(R.string.err_msg)}</p>" +
-            "<p><a style='color:#FF8A00;font-size:18px' href='$HOME'>${getString(R.string.err_retry)}</a></p>" +
+            "<p><a style='color:#12B35A;font-size:18px' href='$HOME'>${getString(R.string.err_retry)}</a></p>" +
             "</body></html>"
         web.loadDataWithBaseURL(HOME, html, "text/html", "utf-8", HOME)
     }
@@ -367,6 +379,21 @@ class MainActivity : Activity(), SettingsPanel.Host {
 
     // ------------------------------------------------------------ Toàn màn hình
 
+    /** Chế độ thường: ẩn thanh trạng thái (giờ, pin…) để nội dung sát mép trên; vuốt từ trên xuống để xem lại. */
+    @Suppress("DEPRECATION")
+    private fun hideStatusBarOnly() {
+        window.statusBarColor = Color.TRANSPARENT
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+    }
+
+    private fun applySystemBars() {
+        if (customView != null) hideSystemBars() else hideStatusBarOnly()
+    }
+
     @Suppress("DEPRECATION")
     private fun hideSystemBars() {
         window.decorView.systemUiVisibility =
@@ -388,7 +415,7 @@ class MainActivity : Activity(), SettingsPanel.Host {
         fab.visibility = View.VISIBLE
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+        hideStatusBarOnly()
     }
 
     // ------------------------------------------- Nút cài đặt nổi (kéo + dính cạnh)
@@ -403,7 +430,7 @@ class MainActivity : Activity(), SettingsPanel.Host {
             setPadding(pad, pad, pad, pad)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#E6FF6A00"))
+                setColor(Color.parseColor("#E60C9448"))
             }
             elevation = dp(6).toFloat()
             alpha = 0.85f
@@ -522,7 +549,7 @@ class MainActivity : Activity(), SettingsPanel.Host {
         applyFabColor()
     }
 
-    /** Nút nổi lấy màu theo màu nền trong Hồ sơ. */
+    /** Nút nổi lấy màu theo màu nền trong Cá nhân. */
     private fun applyFabColor() {
         val c = (PROFILE_COLORS[Prefs.colorIdx] and 0x00FFFFFF) or (0xE6 shl 24)
         (fab.background as? GradientDrawable)?.setColor(c)

@@ -13,8 +13,8 @@ val VI: Locale = Locale("vi", "VN")
 /** Ảnh đại diện có sẵn (biểu tượng) và bảng màu nền của hồ sơ. */
 val PROFILE_EMOJIS = listOf("🐯", "🐮", "🐱", "🐶", "🐸", "🐼", "🦊", "🐵")
 val PROFILE_COLORS: List<Int> = listOf(
-    "#FF8A00", "#FF5A1F", "#E53935", "#EC407A",
-    "#AB47BC", "#5C6BC0", "#1E88E5", "#26A69A"
+    "#0C9448", "#00695C", "#E53935", "#EC407A",
+    "#AB47BC", "#5C6BC0", "#1E88E5", "#FDD835"
 ).map { android.graphics.Color.parseColor(it) }
 
 fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()

@@ -47,7 +47,7 @@ object Prefs {
         get() = sp.getFloat("fabY", 0.35f)
         set(v) = sp.edit().putFloat("fabY", v).apply()
 
-    /** Hồ sơ: chỉ lưu trên máy. */
+    /** Cá nhân: chỉ lưu trên máy. */
     var nickname: String
         get() = sp.getString("nickname", "") ?: ""
         set(v) = sp.edit().putString("nickname", v).apply()

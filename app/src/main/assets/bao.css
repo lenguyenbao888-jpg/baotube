@@ -1,5 +1,5 @@
 /*
- * BaoTube – CSS chèn vào m.youtube.com.
+ * BiEmTube – CSS chèn vào m.youtube.com.
  * Mọi quy tắc nằm sau một class trên <html> (bao-*), được bật/tắt từ phần Cài đặt.
  * YouTube hay đổi tên thẻ/class: nếu một mục nào đó ngừng hoạt động, chỉnh selector ở file này.
  */
@@ -143,8 +143,8 @@ ytm-pivot-bar-item-renderer {
   display: none !important;
 }
 
-/* Thay logo + chữ YouTube ở đầu trang bằng BaoTube */
-[data-bao-logo] > * {
+/* Thay logo + chữ YouTube ở đầu trang bằng BiEmTube */
+[data-bao-logo] > :not(.bao-lt) {
   display: none !important;
 }
 [data-bao-logo] {
@@ -155,15 +155,18 @@ ytm-pivot-bar-item-renderer {
 }
 [data-bao-logo]::before {
   content: "";
-  width: 30px;
-  height: 21px;
-  background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 28'%3E%3Crect width='40' height='28' rx='8' fill='%23FF8A00'/%3E%3Cpath d='M16 8l10 6-10 6z' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAAAwFBMVEX+9OoKZy4NeDYIWCcTl0QPhjwVp0oYt1H86tkaw1cHSyL87uEUFBgSjkDO1MQTDBUARhidpY7MzbgFNxYOIxaOtJWYuaAUOCQAVR1Kd1Yb013O0L4ULSArVTZ5poTn3MoIkjtWl2pwh3Ggxp62wackaz0ra0E7dk5qeWh5mHh+sYqqt52kvaYdfEAuTzU4WEIikUpIVUhHYkledGJVomttpXiDl32Mm4Gfxp2/0bHJzMQAAAAAAAAAAAAAAAAAAADZfGK9AAAAQHRSTlP//////////////////////////////////////////////////////////////////////////////wAAAAAA+6a5pgAAAmdJREFUeNqVltmWoyAQQKtY0qgx2lEny2RP792z7/P/HzYIAiV6Oj314Amee6FAigBTE3WV6uA+0AezgXxTGBLM0+Cv8UxKiXXRCXV6kTeGXBRGeDNvDC28nZey1kL1H7zAAuo+P0IHPs/FAqL1XLbhxZjPBUKUz65p3rlojgz7/QshocffZdCL7CnihQCaf/kCccyc0fFaCP3zdAYjRo8XQPIfFaBhOeGJgMhLJzx8+Rvm8cEsz0DQixhG+FRX3/xoR0Z4L5hl98Kq5FV1Uj4nj08mQD9wENoE69Qu8gvmge8EjAX9wfD2uhsBRSzgUEDWuI+4w4BbwW84HlLa6Ql0xj0jfCvgUJjNHJ7BnMu+gD3B5RE21b2d86QLIPWC/D1k8Yc+LSXlicBGhAxOFcvHBcZGR1ANkwSfXAGpSCNEoRfg84HwTrC1qAUVGwpmUgS+E7pi53MnKOWfChoZeCswItgAIE+VC88bgQ0EUA8ft9vtV9uG7wfPtwIbEVZVu8fKVLUv4El6XgtsKMCeY1vKbPlshHYSV04g5xtDP4dbs+Fy+wJ20vNEkESAG908SPkjM63jmCCpoBf/fD7//mMbeya8kAA5b4mgbD3bX48s8E6wpxvO1TDgBv0AiRO64xOfYYTnjPBWcOct3u3jctg/cj+DxAgoPS8Z3/68pvFrxZd9XpeoF/J22mVZVWUIrsuH8msJG3r+a6X3N6Vf0fx1LKDA/vkv6KkVtpDF16KAaT3gaYH1+082WigWfX4Ed/w6NX/s2hB5fplfJ6m9OkyLGi/3v07EpvC3mWKBMhIifqLvGeb+8w8NMTjEtfafEAAAAABJRU5ErkJggg==") center / cover no-repeat;
 }
-[data-bao-logo]::after {
-  content: "BaoTube";
+.bao-lt {
   font: 700 20px/1 sans-serif;
   letter-spacing: -0.5px;
-  color: var(--yt-spec-text-primary, #fff);
+  color: #fff;
+}
+.bao-lt b {
+  color: #12B35A;
 }
 
 /* Nút "Mở ứng dụng" ở thanh trên */

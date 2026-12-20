@@ -4,7 +4,7 @@ plugins {
 }
 
 base {
-    archivesName.set("BaoTube")
+    archivesName.set("BiEmTube")
 }
 
 android {
@@ -21,7 +21,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Thu nhỏ APK: R8 rút gọn mã, bỏ tài nguyên không dùng. Không đụng tới chất lượng hình/âm thanh
+            // (video và âm thanh do YouTube phát nguyên bản, app không nén lại).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Ký bằng khóa debug để APK cài được ngay. Muốn phát hành thật thì thay bằng khóa riêng của bạn.
             signingConfig = signingConfigs.getByName("debug")
         }

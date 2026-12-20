@@ -27,7 +27,7 @@ import android.widget.TextView
 import android.widget.Toast
 
 /**
- * Ngăn kéo trượt từ cạnh trái, mở bằng nút nổi. Ba tab: Cài đặt, Đã lưu, Hồ sơ.
+ * Ngăn kéo trượt từ cạnh trái, mở bằng nút nổi. Ba tab: Cài đặt, Đã lưu, Cá nhân.
  * Mọi dữ liệu chỉ lưu trên máy.
  */
 @SuppressLint("ViewConstructor")
@@ -46,8 +46,8 @@ class SettingsPanel(
         fun profileChanged()
     }
 
-    private val orange = Color.parseColor("#FF8A00")
-    private val red = Color.parseColor("#FF3D2E")
+    private val orange = Color.parseColor("#0C9448")
+    private val red = Color.parseColor("#0C9448")
     private val dimWhite = Color.parseColor("#99FFFFFF")
 
     var isOpen = false
@@ -91,7 +91,7 @@ class SettingsPanel(
             isClickable = true // chặn chạm xuyên xuống scrim
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.parseColor("#1D1238"), Color.parseColor("#0E0E18"))
+                intArrayOf(Color.parseColor("#0A1F14"), Color.parseColor("#000000"))
             ).apply {
                 val r = dp(24).toFloat()
                 cornerRadii = floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
@@ -112,9 +112,10 @@ class SettingsPanel(
         drawer.addView(buildTabs(), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
 
         val footer = TextView(activity).apply {
-            text = "BaoTube · v" + versionName()
-            setTextColor(Color.parseColor("#66FFFFFF"))
-            textSize = 11f
+            text = "0905.844.888"
+            setTextColor(Color.parseColor("#0C9448"))
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
         }
         drawer.addView(footer, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
@@ -157,7 +158,7 @@ class SettingsPanel(
             val sel = idx == i
             t.background = if (sel) GradientDrawable().apply {
                 cornerRadius = dp(16).toFloat()
-                setColor(Color.parseColor("#33FF8A00"))
+                setColor(Color.parseColor("#330C9448"))
             } else null
             val c = if (sel) orange else dimWhite
             (t.getChildAt(0) as ImageView).setColorFilter(c)
@@ -178,17 +179,18 @@ class SettingsPanel(
         row.addView(headerAvatar, LinearLayout.LayoutParams(dp(40), dp(40)))
 
         val col = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        val s = SpannableString("BaoTube")
-        s.setSpan(ForegroundColorSpan(Color.WHITE), 0, 3, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        s.setSpan(ForegroundColorSpan(red), 3, 7, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val s = SpannableString("BiEmTube")
+        s.setSpan(ForegroundColorSpan(Color.WHITE), 0, 4, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        s.setSpan(ForegroundColorSpan(red), 4, 8, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         val title = TextView(activity).apply {
             text = s
             textSize = 22f
             typeface = Typeface.DEFAULT_BOLD
         }
         headerName = TextView(activity).apply {
-            setTextColor(dimWhite)
-            textSize = 12f
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
         }
         col.addView(title)
         col.addView(headerName)
@@ -198,7 +200,7 @@ class SettingsPanel(
 
     private fun refreshHeader() {
         headerAvatar.set(PROFILE_EMOJIS[Prefs.avatarIdx], PROFILE_COLORS[Prefs.colorIdx], Prefs.avatarUrl)
-        headerName.text = Prefs.nickname.ifEmpty { activity.getString(R.string.profile_guest) }
+        headerName.text = "NGHE VÀ HÁT VUI VẺ"
     }
 
     private fun buildTabs(): View {
@@ -296,7 +298,7 @@ class SettingsPanel(
         val sw = Switch(activity).apply {
             isChecked = get()
             thumbTintList = ColorStateList(states, intArrayOf(orange, Color.parseColor("#BBBBBB")))
-            trackTintList = ColorStateList(states, intArrayOf(Color.parseColor("#66FF8A00"), Color.parseColor("#44FFFFFF")))
+            trackTintList = ColorStateList(states, intArrayOf(Color.parseColor("#660C9448"), Color.parseColor("#44FFFFFF")))
             setOnCheckedChangeListener { _, checked ->
                 set(checked)
                 host.onSettingChanged(key)
@@ -361,7 +363,7 @@ class SettingsPanel(
         }
         val badge = TextView(activity).apply {
             text = n
-            setTextColor(Color.parseColor("#1A1A1A"))
+            setTextColor(Color.WHITE)
             textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
@@ -460,7 +462,7 @@ class SettingsPanel(
         toast(R.string.saved_added)
     }
 
-    // ------------------------------------------------------------------ tab Hồ sơ
+    // ------------------------------------------------------------------ tab Cá nhân
 
     private fun buildProfilePage(): View {
         val col = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
@@ -623,7 +625,7 @@ class SettingsPanel(
 
     private fun pill(label: String, solid: Boolean, onClick: () -> Unit): TextView = TextView(activity).apply {
         text = label
-        setTextColor(if (solid) Color.parseColor("#1A1A1A") else orange)
+        setTextColor(if (solid) Color.WHITE else orange)
         textSize = 14f
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
@@ -634,7 +636,7 @@ class SettingsPanel(
                 setColor(orange)
             } else {
                 setStroke(dp(1), orange)
-                setColor(Color.parseColor("#14FF8A00"))
+                setColor(Color.parseColor("#140C9448"))
             }
         }
         setOnClickListener { onClick() }
