@@ -254,8 +254,10 @@
   function brandText(el) {
     el.textContent = '';
     var w = document.createElement('span');
+    w.style.cssText = 'color:#fff;white-space:nowrap;display:inline;visibility:visible';
     w.appendChild(document.createTextNode('BiEm'));
     var t = document.createElement('b');
+    t.style.cssText = 'color:#12B35A;font-weight:700';
     t.textContent = 'Tube';
     w.appendChild(t);
     el.appendChild(w);
@@ -629,14 +631,16 @@
       bar.querySelector('.x').addEventListener('click', function () { bar.classList.remove('on'); });
       root.appendChild(bar);
     }
-    // Chỉ hiện nút của BiEmTube khi không thấy nút / ô tìm kiếm gốc ở đầu trang
-    var native = document.querySelectorAll('[aria-label="Tìm kiếm"], [aria-label="Search"], ytm-search-box, ' +
-      'input[type="search"], .searchbox-input');
+    // Chỉ hiện nút của BiEmTube khi thanh trên cùng bên phải không có sẵn nút nào của trang
+    var vw = window.innerWidth || 360;
     var has = false;
-    for (var i = 0; i < native.length; i++) {
-      if (native[i].id === 'bao-search' || native[i].closest('[data-bao-logo], [data-bao-hide], #bao-sbar')) continue;
-      var r = native[i].getBoundingClientRect();
-      if (r.width > 0 && r.height > 0 && r.top < 90 && r.top > -5) { has = true; break; }
+    var ctrl = document.querySelectorAll('button, a, [role="button"], yt-icon-button, c3-material-button, ytm-search-box, input');
+    for (var i = 0; i < ctrl.length; i++) {
+      var cn = ctrl[i];
+      if (cn.id === 'bao-search' || cn.closest('[data-bao-logo], [data-bao-hide], #bao-sbar, #bao-brand, #bao-hero, #bao-search')) continue;
+      var r = cn.getBoundingClientRect();
+      if (r.width < 16 || r.height < 16) continue;
+      if (r.top > -5 && r.top < 70 && r.right > vw * 0.55) { has = true; break; }
     }
     document.documentElement.classList.toggle('bao-needsearch', !has);
   }
@@ -712,12 +716,19 @@
       }
       if (target) target.setAttribute('data-bao-hero', '1');
     }
+    if (target && !target.isConnected) {
+      target.removeAttribute('data-bao-hero');
+      target = null;
+    }
+    var show = false;
     if (target) {
       var r = target.getBoundingClientRect();
-      if (r.width) {
+      if (r.width && r.top < 140 && r.top > -10) {
         hero.style.top = Math.round(r.top + r.height / 2) + 'px';
+        show = true;
       }
     }
+    hero.style.visibility = show ? 'visible' : 'hidden';
   }
 
   function updateHome() {
@@ -739,6 +750,8 @@
     try { updateHome(); } catch (e) {}
   }
   setInterval(markLogo, 800);
+  document.addEventListener('focusin', function () { setTimeout(markLogo, 60); }, true);
+  document.addEventListener('focusout', function () { setTimeout(markLogo, 60); }, true);
 
   /* Ẩn nút "Mở ứng dụng" ở thanh trên cùng */
   function hideOpenApp() {
@@ -789,7 +802,7 @@
         if (pr.width > 72 || pr.height > 72 || t.parentElement.contains(anchor)) break;
         t = t.parentElement;
       }
-      if (t === anchor || t.contains(anchor) || t.closest('[data-bao-logo]')) continue;
+      if (t === anchor || t.contains(anchor) || t.closest('[data-bao-logo], #bao-brand, #bao-hero, #bao-search, #bao-sbar')) continue;
       var tr = t.getBoundingClientRect();
       if (tr.width > 80 || tr.height > 80) continue;
       var label = (t.getAttribute('aria-label') || t.getAttribute('title') || '') + ' ' +

@@ -226,8 +226,17 @@ html:not(.bao-onhome) [data-bao-logo] {
 #bao-brand b {
   color: #12B35A;
 }
-html:not(.bao-onhome):not(.bao-typing):not(.bao-results) #bao-brand {
+html:not(.bao-onhome):not(.bao-typing) #bao-brand {
   display: flex;
+}
+/* Trang kết quả tìm kiếm: thu nhỏ để không đè ô tìm kiếm */
+html.bao-results #bao-brand {
+  font-size: 12px;
+  padding-right: 6px;
+}
+html.bao-results #bao-brand::before {
+  width: 20px;
+  height: 20px;
 }
 /* Nút tìm kiếm của BiEmTube: chỉ hiện khi trang không có sẵn nút tìm kiếm ở góc trên */
 #bao-search {
@@ -329,4 +338,12 @@ chip-bar-view-model {
 /* Chữ BiEmTube liền nhau, không có khoảng hở */
 #bao-brand span, #bao-hero span.t, .bao-lt {
   letter-spacing: -0.6px;
+}
+
+html.bao-typing #bao-hero {
+  display: none !important;
+}
+#bao-brand, #bao-hero {
+  white-space: nowrap;
+  overflow: visible;
 }
