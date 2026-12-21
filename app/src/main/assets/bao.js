@@ -254,7 +254,7 @@
   function brandText(el) {
     el.textContent = '';
     var w = document.createElement('span');
-    w.style.cssText = 'color:#fff;white-space:nowrap;display:inline;visibility:visible';
+    w.style.cssText = 'color:#fff;white-space:nowrap;display:inline';
     w.appendChild(document.createTextNode('BiEm'));
     var t = document.createElement('b');
     t.style.cssText = 'color:#12B35A;font-weight:700';
@@ -631,17 +631,23 @@
       bar.querySelector('.x').addEventListener('click', function () { bar.classList.remove('on'); });
       root.appendChild(bar);
     }
-    // Chỉ hiện nút của BiEmTube khi thanh trên cùng bên phải không có sẵn nút nào của trang
+    // Chỉ hiện nút của BiEmTube khi trang không có sẵn nút tìm kiếm ở góc trên bên phải
     var vw = window.innerWidth || 360;
-    var has = false;
+    var has = false, leftMost = vw;
     var ctrl = document.querySelectorAll('button, a, [role="button"], yt-icon-button, c3-material-button, ytm-search-box, input');
     for (var i = 0; i < ctrl.length; i++) {
       var cn = ctrl[i];
       if (cn.id === 'bao-search' || cn.closest('[data-bao-logo], [data-bao-hide], #bao-sbar, #bao-brand, #bao-hero, #bao-search')) continue;
       var r = cn.getBoundingClientRect();
       if (r.width < 16 || r.height < 16) continue;
-      if (r.top > -5 && r.top < 70 && r.right > vw * 0.55) { has = true; break; }
+      if (!(r.top > -5 && r.top < 70 && r.right > vw * 0.55)) continue;
+      var lbl = ((cn.getAttribute('aria-label') || '') + ' ' + (cn.getAttribute('title') || '') + ' ' +
+        (cn.getAttribute('placeholder') || '')).toLowerCase();
+      if (/tìm|search/.test(lbl) || cn.tagName === 'YTM-SEARCH-BOX' || cn.tagName === 'INPUT') has = true;
+      else if (r.right > vw * 0.7) leftMost = Math.min(leftMost, r.left);
     }
+    var sbtn = document.getElementById('bao-search');
+    if (sbtn) sbtn.style.right = (leftMost < vw ? Math.round(vw - leftMost + 6) : 8) + 'px';
     document.documentElement.classList.toggle('bao-needsearch', !has);
   }
 
@@ -741,7 +747,23 @@
     var typing = !!(ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && ae.closest && !ae.closest('#bao-sbar'));
     root.classList.toggle('bao-typing', typing);
     root.classList.toggle('bao-results', /^\/(results|search)/.test(location.pathname));
-    if (emptyHome) placeHero();
+    if (emptyHome) {
+      placeHero();
+      hideTopRight();
+    }
+  }
+
+  function hideTopRight() {
+    var vw = window.innerWidth || 360;
+    var c = document.querySelectorAll('button, a, [role="button"], yt-icon-button, c3-material-button');
+    for (var i = 0; i < c.length; i++) {
+      var el = c[i];
+      if (el.hasAttribute('data-bao-hide') || el.closest('#bao-brand, #bao-hero, #bao-search, #bao-sbar, [data-bao-logo], [data-bao-hero]')) continue;
+      var r = el.getBoundingClientRect();
+      if (r.width < 16 || r.height < 16 || r.top < -5 || r.top > 70 || r.right < vw * 0.7) continue;
+      if (el.querySelector('input')) continue;
+      el.setAttribute('data-bao-hide', '1');
+    }
   }
 
   function markLogo() {
