@@ -15,10 +15,14 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.text.InputType
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -28,8 +32,11 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONArray
@@ -134,6 +141,7 @@ class MainActivity : Activity(), SettingsPanel.Host {
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         when {
+            searchBar?.visibility == View.VISIBLE -> hideSearchBar()
             customView != null -> exitFullscreen()
             panel?.isOpen == true -> panel?.hide()
             web.canGoBack() -> web.goBack()
@@ -321,6 +329,11 @@ class MainActivity : Activity(), SettingsPanel.Host {
     /** Các hàm này được gọi từ trang web (luồng nền), nên chỉ đụng tới thứ an toàn đa luồng. */
     inner class Bridge {
         @JavascriptInterface
+        fun openSearch() {
+            runOnUiThread { showSearchBar() }
+        }
+
+        @JavascriptInterface
         fun getConfig(): String = Prefs.toJson()
 
         @JavascriptInterface
@@ -375,6 +388,95 @@ class MainActivity : Activity(), SettingsPanel.Host {
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
+    }
+
+
+    // ------------------------------------------------ Thanh tìm kiếm riêng (bàn phím chắc chắn hiện)
+
+    private var searchBar: LinearLayout? = null
+    private var searchInput: EditText? = null
+
+    private fun imm(): InputMethodManager = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+
+    private fun showSearchBar() {
+        if (searchBar == null) buildSearchBar()
+        searchBar?.visibility = View.VISIBLE
+        val et = searchInput ?: return
+        et.requestFocus()
+        et.post { imm().showSoftInput(et, InputMethodManager.SHOW_IMPLICIT) }
+    }
+
+    private fun hideSearchBar() {
+        val bar = searchBar ?: return
+        searchInput?.let { imm().hideSoftInputFromWindow(it.windowToken, 0) }
+        bar.visibility = View.GONE
+        web.requestFocus()
+    }
+
+    private fun submitSearch() {
+        val q = searchInput?.text?.toString()?.trim().orEmpty()
+        if (q.isEmpty()) return
+        hideSearchBar()
+        web.loadUrl("https://m.youtube.com/results?search_query=" + Uri.encode(q) + "&hl=vi")
+    }
+
+    private fun roundBg(color: Int): GradientDrawable = GradientDrawable().apply {
+        cornerRadius = dp(20).toFloat()
+        setColor(color)
+    }
+
+    private fun buildSearchBar() {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.BLACK)
+            setPadding(dp(8), dp(28), dp(8), dp(8))
+            elevation = dp(12).toFloat()
+            visibility = View.GONE
+        }
+        val et = EditText(this).apply {
+            hint = "Tìm trên BiEmTube"
+            setHintTextColor(Color.parseColor("#88FFFFFF"))
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            isSingleLine = true
+            background = roundBg(Color.parseColor("#1A1A1A"))
+            setPadding(dp(16), 0, dp(16), 0)
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                    submitSearch()
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+        val go = TextView(this).apply {
+            text = "Tìm"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            background = roundBg(Color.parseColor("#0C9448"))
+            setPadding(dp(16), 0, dp(16), 0)
+            setOnClickListener { submitSearch() }
+        }
+        val close = TextView(this).apply {
+            text = "✕"
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            gravity = Gravity.CENTER
+            background = roundBg(Color.parseColor("#262626"))
+            setOnClickListener { hideSearchBar() }
+        }
+        bar.addView(et, LinearLayout.LayoutParams(0, dp(42), 1f))
+        bar.addView(go, LinearLayout.LayoutParams(WRAP, dp(42)).apply { leftMargin = dp(8) })
+        bar.addView(close, LinearLayout.LayoutParams(dp(42), dp(42)).apply { leftMargin = dp(8) })
+        root.addView(bar, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
+        searchBar = bar
+        searchInput = et
     }
 
     // ------------------------------------------------------------ Toàn màn hình

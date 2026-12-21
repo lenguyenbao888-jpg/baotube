@@ -226,7 +226,7 @@ html:not(.bao-onhome) [data-bao-logo] {
 #bao-brand b {
   color: #12B35A;
 }
-html:not(.bao-onhome) #bao-brand {
+html:not(.bao-onhome):not(.bao-typing):not(.bao-results) #bao-brand {
   display: flex;
 }
 /* Nút tìm kiếm của BiEmTube: chỉ hiện khi trang không có sẵn nút tìm kiếm ở góc trên */
@@ -246,7 +246,7 @@ html:not(.bao-onhome) #bao-brand {
   align-items: center;
   justify-content: center;
 }
-html.bao-needsearch #bao-search {
+html.bao-needsearch:not(.bao-onhome):not(.bao-typing) #bao-search {
   display: flex;
 }
 #bao-sbar {

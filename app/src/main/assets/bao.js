@@ -394,6 +394,14 @@
       toggleInfo(itemInfo(item));
     }, true);
     menu.parentNode.insertBefore(b, menu);
+    var rr = b.getBoundingClientRect();
+    if (/^\/watch/.test(location.pathname) && rr.top < 90 && rr.bottom > 0 && (window.scrollY || 0) < 30) {
+      // nút nằm ở vùng trình phát / thanh trên: không dùng
+      if (b.parentNode) b.parentNode.removeChild(b);
+      item.setAttribute('data-bao-nobm', '1');
+      item.removeAttribute('data-bao-bm');
+      return;
+    }
     paintButton(b);
   }
 
@@ -401,7 +409,7 @@
     var as = document.querySelectorAll(WATCH_A);
     for (var i = 0; i < as.length; i++) {
       var a = as[i];
-      if (a.closest('.bao-bm')) continue;
+      if (a.closest('.bao-bm') || a.closest('[data-bao-nobm]')) continue;
       var item = a.closest('[data-bao-bm]');
       if (item) { hideNatives(item); continue; }
       item = findItem(a);
@@ -589,6 +597,9 @@
       sb.setAttribute('aria-label', 'Tìm kiếm');
       sb.appendChild(svgIcon('M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z', 22, 'currentColor'));
       sb.addEventListener('click', function () {
+        try {
+          if (window.BaoBridge && window.BaoBridge.openSearch) { window.BaoBridge.openSearch(); return; }
+        } catch (e) {}
         var bar = document.getElementById('bao-sbar');
         bar.classList.add('on');
         bar.querySelector('input').focus();
@@ -715,6 +726,10 @@
     var root = document.documentElement;
     root.classList.toggle('bao-onhome', onHome);
     root.classList.toggle('bao-empty', emptyHome);
+    var ae = document.activeElement;
+    var typing = !!(ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && ae.closest && !ae.closest('#bao-sbar'));
+    root.classList.toggle('bao-typing', typing);
+    root.classList.toggle('bao-results', /^\/(results|search)/.test(location.pathname));
     if (emptyHome) placeHero();
   }
 
