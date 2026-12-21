@@ -253,10 +253,12 @@
   }
   function brandText(el) {
     el.textContent = '';
-    el.appendChild(document.createTextNode('BiEm'));
+    var w = document.createElement('span');
+    w.appendChild(document.createTextNode('BiEm'));
     var t = document.createElement('b');
     t.textContent = 'Tube';
-    el.appendChild(t);
+    w.appendChild(t);
+    el.appendChild(w);
   }
 
   function setSavedIds(ids) {
@@ -376,6 +378,9 @@
     if (!itemInfo(item)) return;
     var natives = hideNatives(item);
     if (item.getAttribute('data-bao-bm')) return;
+    // Chỉ thêm nút khi có chỗ của nút ⋮ gốc (bên phải tiêu đề). Không có thì thôi, tránh chồng lên nút khác.
+    var menu = natives.length ? natives[natives.length - 1] : null;
+    if (!menu || !menu.parentNode) return;
     item.setAttribute('data-bao-bm', '1');
 
     var b = document.createElement('button');
@@ -388,15 +393,7 @@
       e.stopPropagation();
       toggleInfo(itemInfo(item));
     }, true);
-
-    // Đặt đúng chỗ nút ⋮ gốc (bên phải tiêu đề); nếu không thấy thì ở góc dưới phải của video
-    var menu = natives.length ? natives[natives.length - 1] : null;
-    if (menu && menu.parentNode) {
-      menu.parentNode.insertBefore(b, menu);
-    } else {
-      b.className += ' bao-bm-abs';
-      item.appendChild(b);
-    }
+    menu.parentNode.insertBefore(b, menu);
     paintButton(b);
   }
 
@@ -788,6 +785,25 @@
     }
   }
   setInterval(hideSearchLeft, 900);
+
+
+  /* Ẩn thanh chip lọc (Tất cả / Âm nhạc / Trực tiếp…) cùng nút tròn bên trái nó */
+  function hideChipBar() {
+    if (!document.body) return;
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n;
+    while ((n = w.nextNode())) {
+      if (!/^\s*Tất cả\s*$/.test(n.nodeValue)) continue;
+      var el = n.parentElement, best = null;
+      for (var k = 0; k < 8 && el && el !== document.body; k++, el = el.parentElement) {
+        var r = el.getBoundingClientRect();
+        if (r.height > 90 || r.top > 260) break;
+        if (el.querySelector(WATCH_A + ', video, h1, h3')) break;
+        if (/Âm nhạc|Music/i.test(el.textContent || '')) best = el;
+      }
+      if (best && !best.hasAttribute('data-bao-hide')) best.setAttribute('data-bao-hide', '1');
+    }
+  }
+  setInterval(hideChipBar, 900);
 
   /* ----------------------------------- Lệnh từ nút thông báo (phát/tạm dừng) */
   window.__baoCmd = function (c) {

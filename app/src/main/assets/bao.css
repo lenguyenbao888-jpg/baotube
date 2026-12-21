@@ -320,3 +320,13 @@ html.bao-empty [data-bao-logo] {
 html.bao-empty #bao-hero {
   display: flex;
 }
+
+ytm-feed-filter-chip-bar-renderer,
+ytm-chip-cloud-renderer,
+chip-bar-view-model {
+  display: none !important;
+}
+/* Chữ BiEmTube liền nhau, không có khoảng hở */
+#bao-brand span, #bao-hero span.t, .bao-lt {
+  letter-spacing: -0.6px;
+}
