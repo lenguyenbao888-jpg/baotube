@@ -133,6 +133,7 @@ class MainActivity : Activity(), SettingsPanel.Host {
     override fun onDestroy() {
         Media.handler = null
         stopService(Intent(this, PlaybackService::class.java))
+        overlayWeb?.let { root.removeView(overlayBox); it.destroy() }
         root.removeView(web)
         web.destroy()
         super.onDestroy()
@@ -142,6 +143,9 @@ class MainActivity : Activity(), SettingsPanel.Host {
     override fun onBackPressed() {
         when {
             searchBar?.visibility == View.VISIBLE -> hideSearchBar()
+            overlayBox?.visibility == View.VISIBLE -> {
+                if (overlayWeb?.canGoBack() == true) overlayWeb?.goBack() else closeOverlay()
+            }
             customView != null -> exitFullscreen()
             panel?.isOpen == true -> panel?.hide()
             web.canGoBack() -> web.goBack()
@@ -391,6 +395,127 @@ class MainActivity : Activity(), SettingsPanel.Host {
     }
 
 
+
+    // ---------------------------- Kết quả tìm kiếm ở lớp riêng: bài đang nghe không bị ngắt
+
+    private var overlayBox: LinearLayout? = null
+    private var overlayWeb: WebView? = null
+
+    private fun mainOnWatch(): Boolean = (web.url ?: "").contains("/watch")
+
+    private fun openSearchResults(q: String) {
+        val url = "https://m.youtube.com/results?search_query=" + Uri.encode(q) + "&hl=vi"
+        // Đang ở trang xem video: mở kết quả ở lớp riêng để video đang phát vẫn chạy tiếp phía dưới
+        if (mainOnWatch()) showOverlay(url) else web.loadUrl(url)
+    }
+
+    private fun watchIdOf(url: String?): String? {
+        if (url == null) return null
+        val u = Uri.parse(url)
+        if (u.path != "/watch") return null
+        return u.getQueryParameter("v")
+    }
+
+    private fun showOverlay(url: String) {
+        val box = overlayBox ?: buildOverlay()
+        box.visibility = View.VISIBLE
+        overlayWeb?.loadUrl(url)
+        fab.bringToFront()
+        searchBar?.bringToFront()
+    }
+
+    private fun closeOverlay() {
+        val box = overlayBox ?: return
+        box.visibility = View.GONE
+        overlayWeb?.loadUrl("about:blank")
+        web.requestFocus()
+    }
+
+    // Bấm một bài trong kết quả: đóng lớp và phát bài đó ở trình phát chính
+    private fun playFromOverlay(id: String) {
+        closeOverlay()
+        openVideo(id)
+    }
+
+    private fun buildOverlay(): LinearLayout {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.BLACK)
+            setPadding(0, dp(24), 0, 0)
+            visibility = View.GONE
+            isClickable = true
+        }
+        val top = TextView(this).apply {
+            text = "←  Về bài đang nghe"
+            setTextColor(Color.parseColor("#12B35A"))
+            textSize = 15f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), 0, dp(16), 0)
+            setOnClickListener { closeOverlay() }
+        }
+        box.addView(top, LinearLayout.LayoutParams(MATCH, dp(44)))
+
+        val ow = WebView(this)
+        ow.setBackgroundColor(Color.BLACK)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(ow, true)
+        ow.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = true
+            setSupportZoom(false)
+            builtInZoomControls = false
+            displayZoomControls = false
+            allowFileAccess = false
+            allowContentAccess = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            userAgentString = web.settings.userAgentString
+        }
+        ow.addJavascriptInterface(Bridge(), "BaoBridge")
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(
+                ow, script,
+                setOf("https://m.youtube.com", "https://www.youtube.com", "https://youtube.com")
+            )
+        }
+        ow.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val uri = request?.url ?: return false
+                val id = watchIdOf(uri.toString())
+                if (id != null) {
+                    playFromOverlay(id)
+                    return true
+                }
+                return handleNavigation(uri)
+            }
+
+            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                val uri = request?.url ?: return null
+                if (Prefs.blockAds && AdBlock.shouldBlock(uri)) {
+                    return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                }
+                return null
+            }
+
+            // YouTube chuyển trang bằng pushState: bắt được cả khi bấm một bài mà không tải lại trang
+            override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                super.doUpdateVisitedHistory(view, url, isReload)
+                val id = watchIdOf(url)
+                if (id != null) runOnUiThread { playFromOverlay(id) }
+            }
+
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                if (!hasDocStartScript) view?.evaluateJavascript(script, null)
+            }
+        }
+        box.addView(ow, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        root.addView(box, FrameLayout.LayoutParams(MATCH, MATCH))
+        overlayBox = box
+        overlayWeb = ow
+        return box
+    }
+
     // ------------------------------------------------ Thanh tìm kiếm riêng (bàn phím chắc chắn hiện)
 
     private var searchBar: LinearLayout? = null
@@ -417,7 +542,7 @@ class MainActivity : Activity(), SettingsPanel.Host {
         val q = searchInput?.text?.toString()?.trim().orEmpty()
         if (q.isEmpty()) return
         hideSearchBar()
-        web.loadUrl("https://m.youtube.com/results?search_query=" + Uri.encode(q) + "&hl=vi")
+        openSearchResults(q)
     }
 
     private fun roundBg(color: Int): GradientDrawable = GradientDrawable().apply {

@@ -643,7 +643,12 @@
       if (!(r.top > -5 && r.top < 70 && r.right > vw * 0.55)) continue;
       var lbl = ((cn.getAttribute('aria-label') || '') + ' ' + (cn.getAttribute('title') || '') + ' ' +
         (cn.getAttribute('placeholder') || '')).toLowerCase();
-      if (/tìm|search/.test(lbl) || cn.tagName === 'YTM-SEARCH-BOX' || cn.tagName === 'INPUT') has = true;
+      if (/tìm|search/.test(lbl) || cn.tagName === 'YTM-SEARCH-BOX' || cn.tagName === 'INPUT') {
+        // Trang xem video: dùng kính lúp của BiEmTube để kết quả mở ở lớp riêng, bài đang nghe không bị ngắt
+        if (/^\/watch/.test(location.pathname) && cn.tagName !== 'INPUT' && cn.tagName !== 'YTM-SEARCH-BOX') cn.setAttribute('data-bao-hide', '1');
+        else has = true;
+      }
+      else if (/^\/watch/.test(location.pathname) && r.right > vw * 0.8 && r.width <= 64) cn.setAttribute('data-bao-hide', '1');
       else if (r.right > vw * 0.7) leftMost = Math.min(leftMost, r.left);
     }
     var sbtn = document.getElementById('bao-search');
@@ -855,14 +860,52 @@
   }
   setInterval(hideChipBar, 900);
 
+  /* Tự phát nhạc khi video tải xong mà bị dừng (trừ khi chính bạn bấm dừng) */
+  var lastTouch = 0, lastTouchId = null, curAutoId = null, userPaused = {}, playTries = {};
+  ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) {
+    window.addEventListener(ev, function () { lastTouch = Date.now(); lastTouchId = videoId(); }, true);
+  });
+  // Chỉ coi là "bạn tự bấm dừng" khi video đang xem không đổi từ lúc chạm tới lúc dừng
+  // (chạm sang bài khác thì video cũ tự dừng, không được tính là bạn dừng bài mới)
+  document.addEventListener('pause', function (e) {
+    if (e.target && e.target.tagName === 'VIDEO' && Date.now() - lastTouch < 1500) {
+      var id = videoId();
+      if (id && id === lastTouchId) userPaused[id] = true;
+    }
+  }, true);
+  document.addEventListener('play', function (e) {
+    var id = videoId();
+    if (id && e.target && e.target.tagName === 'VIDEO') delete userPaused[id];
+  }, true);
+  function autoPlay() {
+    if (!/^\/watch/.test(location.pathname)) return;
+    var v = document.querySelector('video'), id = videoId();
+    if (id !== curAutoId) { curAutoId = id; playTries[id] = 0; if (id) delete userPaused[id]; }
+    if (!v || !id || userPaused[id] || v.ended || !v.paused) return;
+    if ((playTries[id] = (playTries[id] || 0) + 1) > 45) return;
+    var p;
+    try { p = v.play(); } catch (e) {}
+    if (p && p.catch) {
+      p.catch(function () {
+        var b = document.querySelector('.ytp-large-play-button, button[aria-label="Phát"], button[aria-label="Play"]');
+        if (b) b.click();
+      });
+    }
+  }
+  setInterval(autoPlay, 1000);
+
   /* ----------------------------------- Lệnh từ nút thông báo (phát/tạm dừng) */
   window.__baoCmd = function (c) {
     var v = document.querySelector('video');
     if (!v) return;
     if (c === 'play') {
+      var pid = videoId();
+      if (pid) delete userPaused[pid];
       var p = v.play();
       if (p && p.catch) p.catch(function () {});
     } else if (c === 'pause') {
+      var vid = videoId();
+      if (vid) userPaused[vid] = true;
       v.pause();
     } else if (typeof c === 'string' && c.indexOf('seek:') === 0) {
       var t = parseFloat(c.slice(5));
