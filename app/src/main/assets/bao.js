@@ -236,9 +236,27 @@
     'M17,18l-5,-2.18L7,18L7,5h10v13z';
   var WATCH_A = 'a[href*="/watch?v="]';
 
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function svgIcon(d, size, color) {
+    var s = document.createElementNS(SVGNS, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('width', String(size));
+    s.setAttribute('height', String(size));
+    var p = document.createElementNS(SVGNS, 'path');
+    p.setAttribute('fill', color);
+    p.setAttribute('d', d);
+    s.appendChild(p);
+    return s;
+  }
   function bmSvg(on) {
-    return '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="' + (on ? '#12B35A' : 'currentColor') +
-      '" d="' + (on ? BM_FILLED : BM_OUTLINE) + '"/></svg>';
+    return svgIcon(on ? BM_FILLED : BM_OUTLINE, 24, on ? '#12B35A' : 'currentColor');
+  }
+  function brandText(el) {
+    el.textContent = '';
+    el.appendChild(document.createTextNode('BiEm'));
+    var t = document.createElement('b');
+    t.textContent = 'Tube';
+    el.appendChild(t);
   }
 
   function setSavedIds(ids) {
@@ -277,7 +295,8 @@
     var on = !!(info && saved[info.id]);
     if (b.__baoOn === on) return;
     b.__baoOn = on;
-    b.innerHTML = bmSvg(on);
+    b.textContent = '';
+    b.appendChild(bmSvg(on));
   }
 
   function refreshBookmarks() {
@@ -562,7 +581,7 @@
     if (!document.getElementById('bao-brand')) {
       var br = document.createElement('div');
       br.id = 'bao-brand';
-      br.innerHTML = 'BiEm<b>Tube</b>';
+      brandText(br);
       br.addEventListener('click', function () { location.href = '/'; });
       root.appendChild(br);
     }
@@ -571,7 +590,7 @@
       sb.id = 'bao-search';
       sb.type = 'button';
       sb.setAttribute('aria-label', 'Tìm kiếm');
-      sb.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>';
+      sb.appendChild(svgIcon('M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z', 22, 'currentColor'));
       sb.addEventListener('click', function () {
         var bar = document.getElementById('bao-sbar');
         bar.classList.add('on');
@@ -580,8 +599,20 @@
       root.appendChild(sb);
       var bar = document.createElement('form');
       bar.id = 'bao-sbar';
-      bar.innerHTML = '<input type="text" placeholder="Tìm trên BiEmTube" enterkeyhint="search" />' +
-        '<button type="submit">Tìm</button><button type="button" class="x">✕</button>';
+      var inp = document.createElement('input');
+      inp.type = 'text';
+      inp.setAttribute('placeholder', 'Tìm trên BiEmTube');
+      inp.setAttribute('enterkeyhint', 'search');
+      var go = document.createElement('button');
+      go.type = 'submit';
+      go.textContent = 'Tìm';
+      var x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'x';
+      x.textContent = '✕';
+      bar.appendChild(inp);
+      bar.appendChild(go);
+      bar.appendChild(x);
       bar.addEventListener('submit', function (e) {
         e.preventDefault();
         var q = bar.querySelector('input').value.trim();
@@ -602,7 +633,7 @@
     document.documentElement.classList.toggle('bao-needsearch', !has);
   }
 
-  function markLogo() {
+  function markLogoInner() {
     var c = document.querySelectorAll('ytm-home-logo, ytm-topbar-logo-renderer, .mobile-topbar-logo, ' +
       'a[aria-label="YouTube"], a[href="/"], [aria-label="Trang chủ YouTube"]');
     var el, r, i;
@@ -634,14 +665,66 @@
       if (!L[j].querySelector('.bao-lt')) {
         var sp = document.createElement('span');
         sp.className = 'bao-lt';
-        sp.innerHTML = 'BiEm<b>Tube</b>';
+        brandText(sp);
         L[j].appendChild(sp);
       }
     }
-    ensureOverlay();
+  }
+
+  /* Màn hình trống ("Thử tìm kiếm…"): logo YouTube lớn ở giữa -> logo BiEmTube (lớp phủ đặt đúng vị trí) */
+  function placeHero() {
+    var hero = document.getElementById('bao-hero');
+    if (!hero && document.body) {
+      hero = document.createElement('div');
+      hero.id = 'bao-hero';
+      hero.appendChild(document.createElement('span'));
+      var t = document.createElement('div');
+      brandText(t);
+      hero.appendChild(t);
+      document.body.appendChild(hero);
+    }
+    if (!hero) return;
+    var target = document.querySelector('[data-bao-hero]');
+    if (!target) {
+      var vw = window.innerWidth || 360;
+      for (var y = 20; y <= 120 && !target; y += 10) {
+        var e = document.elementFromPoint(vw / 2, y);
+        if (!e || e === document.body || e === document.documentElement || e.id === 'bao-hero') continue;
+        var t = e, ok = false;
+        while (t && t !== document.body) {
+          var rr = t.getBoundingClientRect();
+          if (rr.width > 240 || rr.height > 130) break;
+          ok = true;
+          if (!t.parentElement) break;
+          var pr = t.parentElement.getBoundingClientRect();
+          if (pr.width > 240 || pr.height > 130 || t.parentElement.querySelector('input')) break;
+          t = t.parentElement;
+        }
+        if (ok && !t.querySelector('input, button') && t.closest && !t.closest('#bao-hero, #bao-brand, #bao-search')) target = t;
+      }
+      if (target) target.setAttribute('data-bao-hero', '1');
+    }
+    if (target) {
+      var r = target.getBoundingClientRect();
+      if (r.width) {
+        hero.style.top = Math.round(r.top + r.height / 2) + 'px';
+      }
+    }
+  }
+
+  function updateHome() {
     emptyHome = findEmptyText();
     var onHome = emptyHome || location.pathname === '/' || location.pathname === '';
-    document.documentElement.classList.toggle('bao-onhome', onHome);
+    var root = document.documentElement;
+    root.classList.toggle('bao-onhome', onHome);
+    root.classList.toggle('bao-empty', emptyHome);
+    if (emptyHome) placeHero();
+  }
+
+  function markLogo() {
+    try { markLogoInner(); } catch (e) {}
+    try { ensureOverlay(); } catch (e) {}
+    try { updateHome(); } catch (e) {}
   }
   setInterval(markLogo, 800);
 

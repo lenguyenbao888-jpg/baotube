@@ -288,3 +288,35 @@ html.bao-needsearch #bao-search {
 #bao-sbar button.x {
   background: #222;
 }
+
+/* Logo giữa màn hình trống: ẩn logo YouTube gốc, hiện logo BiEmTube cùng vị trí */
+html.bao-empty [data-bao-hero],
+html.bao-empty [data-bao-logo] {
+  visibility: hidden !important;
+}
+#bao-hero {
+  position: fixed;
+  left: 50%;
+  top: 55px;
+  transform: translate(-50%, -50%);
+  z-index: 2147483000;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+  font: 700 24px/1 sans-serif;
+  letter-spacing: -0.4px;
+  color: #fff;
+}
+#bao-hero > span {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  background: var(--bao-logo) center / cover no-repeat;
+}
+#bao-hero b {
+  color: #12B35A;
+}
+html.bao-empty #bao-hero {
+  display: flex;
+}
