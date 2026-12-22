@@ -112,8 +112,8 @@ class SettingsPanel(
         drawer.addView(buildTabs(), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
 
         val footer = TextView(activity).apply {
-            text = "0905.844.888"
-            setTextColor(Color.parseColor("#0C9448"))
+            text = "Zalo : 0905.844.522"
+            setTextColor(Color.WHITE)
             textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER

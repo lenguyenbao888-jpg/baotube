@@ -209,7 +209,7 @@ html:not(.bao-onhome) [data-bao-logo] {
   display: none;
   align-items: center;
   gap: 8px;
-  padding: 3px 12px 3px 4px;
+  padding: 3px 4px 3px 4px;
   border-radius: 20px;
   background: transparent;
   font: 700 20px/1 sans-serif;
@@ -229,15 +229,6 @@ html:not(.bao-onhome) [data-bao-logo] {
 }
 html:not(.bao-onhome):not(.bao-typing) #bao-brand {
   display: flex;
-}
-/* Trang kết quả tìm kiếm: thu nhỏ để không đè ô tìm kiếm */
-html.bao-results #bao-brand {
-  font-size: 12px;
-  padding-right: 6px;
-}
-html.bao-results #bao-brand::before {
-  width: 20px;
-  height: 20px;
 }
 /* Nút tìm kiếm của BiEmTube: chỉ hiện khi trang không có sẵn nút tìm kiếm ở góc trên */
 #bao-search {
@@ -360,25 +351,4 @@ html.bao-nocc .caption-window,
 html.bao-nocc .ytp-caption-segment,
 html.bao-nocc .captions-text {
   display: none !important;
-}
-/* Nút "Phụ đề" (chỉ hiện ở trang xem), nằm bên trái kính lúp */
-#bao-cc {
-  position: fixed;
-  top: 10px;
-  right: 54px;
-  z-index: 2147483000;
-  display: none;
-  align-items: center;
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 16px;
-  border: 1.5px solid rgba(255, 255, 255, 0.85);
-  background: transparent;
-  color: #fff;
-  font: 700 13px/1 sans-serif;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
-}
-#bao-cc.on {
-  background: #0C9448;
-  border-color: #0C9448;
 }
