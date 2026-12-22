@@ -556,6 +556,33 @@
       }
     }
   }
+  /* Khung quảng cáo "Trải nghiệm trọn vẹn nhất / dùng ứng dụng YouTube" (hay hiện khi mới cài): tự đóng */
+  var PROMO_RE = /Trải nghiệm trọn vẹn nhất|best experience|full experience/i;
+  var PROMO_NO = /^\s*(Để sau|Không|Không, cảm ơn|Không phải bây giờ|Bỏ qua|Đóng|Hủy|Huỷ|Not now|No thanks|Skip|Close|Dismiss|Cancel)\s*$/i;
+  function dismissAppPromo() {
+    if (!document.body) return;
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n, hit = null;
+    while ((n = w.nextNode())) {
+      var v = n.nodeValue;
+      if (v.length < 80 && PROMO_RE.test(v) && n.parentElement && !n.parentElement.closest('#bao-brand, #bao-hero, #bao-sbar')) { hit = n.parentElement; break; }
+    }
+    if (!hit) return;
+    // Tìm khung ngoài cùng đang phủ cố định trên màn hình (cửa sổ + lớp mờ phía sau)
+    var box = null, p = hit;
+    for (var k = 0; k < 14 && p && p !== document.body && p !== document.documentElement; k++, p = p.parentElement) {
+      var pos = window.getComputedStyle(p).position;
+      if (pos === 'fixed' || p.getAttribute('role') === 'dialog' || /DIALOG|MODAL/.test(p.tagName)) box = p;
+    }
+    if (!box || box.hasAttribute('data-bao-hide')) return;
+    // Chỉ bấm nút "để sau / không / đóng", tuyệt đối không bấm "Tiếp tục trong ứng dụng"
+    var btns = box.querySelectorAll('button, [role="button"], a, yt-button-shape, ytm-button-renderer');
+    for (var i = 0; i < btns.length; i++) {
+      if (PROMO_NO.test(btns[i].textContent || '')) { try { btns[i].click(); } catch (e) {} break; }
+    }
+    box.setAttribute('data-bao-hide', '1');
+    try { document.body.style.overflow = ''; document.documentElement.style.overflow = ''; } catch (e) {}
+  }
+  setInterval(dismissAppPromo, 700);
   setInterval(dismissSignIn, 700);
   ['pointerup', 'touchend', 'click'].forEach(function (ev) {
     window.addEventListener(ev, function () {
@@ -692,17 +719,67 @@
       }
       else if (/^\/watch/.test(location.pathname) && r.right > vw * 0.8 && r.width <= 64) cn.setAttribute('data-bao-hide', '1');
       // Trang kết quả tìm kiếm: ẩn các nút còn lại bên phải (⋮, bộ lọc không có nhãn); mic và ô tìm kiếm có nhãn nên được giữ
-      else if (/^\/(results|search)/.test(location.pathname) && r.right > vw * 0.7 && r.width <= 64 && !cn.closest(LIST_AREA)) cn.setAttribute('data-bao-hide', '1');
-      else if (r.right > vw * 0.7 && !cn.closest(LIST_AREA)) leftMost = Math.min(leftMost, r.left);
+      else if (location.pathname !== '/' && !/^\/watch/.test(location.pathname) &&
+               r.right > vw * (/^\/(results|search)/.test(location.pathname) ? 0.7 : 0.9) &&
+               r.width <= 64 && !cn.closest(LIST_AREA)) cn.setAttribute('data-bao-hide', '1');
+      else if (r.right > vw * 0.7 && r.width <= 64 && !cn.closest(LIST_AREA)) leftMost = Math.min(leftMost, r.left); // chỉ tính nút biểu tượng nhỏ, không tính thanh/tiêu đề rộng
     }
     var sbtn = document.getElementById('bao-search');
     if (sbtn) {
       // Chỉ đổi vị trí khi kết quả giống nhau 2 lần liên tiếp, tránh nút nhảy qua lại khi lướt danh sách
       var want = leftMost < vw ? Math.round(vw - leftMost + 6) : 8;
+      if (/^\/watch/.test(location.pathname)) want = 8;          // trang xem: các nút gốc đã ẩn, luôn sát lề phải
+      want = Math.min(want, Math.round(vw * 0.3));                 // không bao giờ lệch quá xa sang trái
       if (want === wantRight) { if (++wantSame >= 2) sbtn.style.right = want + 'px'; }
       else { wantRight = want; wantSame = 1; }
     }
-    document.documentElement.classList.toggle('bao-needsearch', !has);
+    document.documentElement.classList.toggle('bao-needsearch', !has || /^\/watch/.test(location.pathname));
+    centerOverlays();
+    clearUnderBrand();
+  }
+
+  // Căn logo và kính lúp giữa theo chiều dọc của thanh đen trên cùng
+  function centerOverlays() {
+    var tb = document.querySelector('ytm-mobile-topbar-renderer, header.mobile-topbar-header, header');
+    var h = tb ? Math.round(tb.getBoundingClientRect().height) : 0;
+    if (!(h >= 40 && h <= 72)) h = 56;
+    var b1 = document.getElementById('bao-brand');
+    if (b1) b1.style.top = Math.max(0, Math.round((h - (b1.offsetHeight || 34)) / 2)) + 'px';
+    var b2 = document.getElementById('bao-search');
+    if (b2) b2.style.top = Math.max(0, Math.round((h - 38) / 2)) + 'px';
+  }
+
+  // Chữ gốc của thanh trên (ví dụ tên danh sách phát) nằm dưới logo BiEmTube thì ẩn đi cho khỏi đè nhau.
+  // Chỉ động vào chữ nằm trong thanh cố định ở mép trên, không đụng nội dung trang cuộn qua.
+  function clearUnderBrand() {
+    if (!document.elementsFromPoint) return;
+    var br = document.getElementById('bao-brand');
+    if (!br) return;
+    var r = br.getBoundingClientRect();
+    if (r.width < 10 || r.height < 10 || window.getComputedStyle(br).display === 'none') return;
+    var xs = [r.left + 6, r.left + r.width * 0.35, r.left + r.width * 0.65, r.right - 6];
+    var ys = [r.top + 5, r.top + r.height / 2, r.bottom - 5];
+    for (var i = 0; i < xs.length; i++) {
+      for (var j = 0; j < ys.length; j++) {
+        var stack = document.elementsFromPoint(xs[i], ys[j]);
+        for (var k = 0; k < stack.length; k++) {
+          var el = stack[k];
+          if (el === document.documentElement || el === document.body) break;
+          if (el.closest('#bao-brand, #bao-hero, #bao-search, #bao-sbar, [data-bao-logo], [data-bao-hide]')) continue;
+          if (el.children.length === 0 && (el.textContent || '').trim() && el.getBoundingClientRect().top < 70 && inFixedBar(el)) {
+            el.setAttribute('data-bao-hide', '1');
+          }
+          break;
+        }
+      }
+    }
+  }
+  function inFixedBar(el) {
+    for (var n = el, d = 0; n && n !== document.body && d < 8; n = n.parentElement, d++) {
+      var p = window.getComputedStyle(n).position;
+      if (p === 'fixed' || p === 'sticky') return true;
+    }
+    return false;
   }
 
   function markLogoInner() {
@@ -940,11 +1017,54 @@
       return;
     }
   }
+  // Bài bị kẹt ở 0:00, không chịu chạy: thử các cách mạnh dần, rồi tải lại trang một lần
+  var stuckStage = {};
+  function toast(msg) {
+    try {
+      var t = document.getElementById('bao-toast');
+      if (!t) {
+        t = document.createElement('div'); t.id = 'bao-toast';
+        t.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:2147483002;' +
+          'background:rgba(0,0,0,.8);color:#fff;font:12px/1.3 sans-serif;padding:6px 12px;border-radius:14px;max-width:90%;text-align:center';
+        (document.body || document.documentElement).appendChild(t);
+      }
+      t.textContent = msg; t.style.display = 'block';
+      clearTimeout(t.__h); t.__h = setTimeout(function () { t.style.display = 'none'; }, 5000);
+    } catch (e) {}
+  }
+  function stuckWatch(v, id) {
+    if (v.currentTime >= 1) return;
+    noteId();
+    var t = Date.now() - (idStart[id] || Date.now());
+    var st = stuckStage[id] || 0;
+    var mp = document.getElementById('movie_player') || document.querySelector('.html5-video-player');
+    if (t > 3000 && st < 1) {
+      stuckStage[id] = 1;
+      var ps = '?'; try { if (mp && mp.getPlayerState) ps = mp.getPlayerState(); } catch (e) {}
+      toast('Đang thử phát lại… ps=' + ps + ' rs=' + v.readyState + ' ns=' + v.networkState);
+      clickBigPlay();
+    } else if (t > 6500 && st < 2) {
+      stuckStage[id] = 2;
+      try { if (mp && mp.seekTo) mp.seekTo(0, true); } catch (e) {}
+      ytPlay();
+      try { var q = v.play(); if (q && q.catch) q.catch(function () {}); } catch (e) {}
+    } else if (t > 10000 && st < 3) {
+      stuckStage[id] = 3;
+      try {
+        if (!sessionStorage.getItem('bao_rl_' + id)) {
+          sessionStorage.setItem('bao_rl_' + id, '1');
+          toast('Tải lại video…');
+          setTimeout(function () { location.reload(); }, 400);
+        }
+      } catch (e) {}
+    }
+  }
   function autoPlay() {
     if (!/^\/watch/.test(location.pathname)) return;
     var v = mainVideo(), id = videoId();
     if (id !== curAutoId) { curAutoId = id; playTries[id] = 0; if (id) delete userPaused[id]; }
     if (!v || !id || userPaused[id] || v.ended || !v.paused) return;
+    stuckWatch(v, id);
     var n = playTries[id] = (playTries[id] || 0) + 1;
     if (n > 150) return;
     var p;
