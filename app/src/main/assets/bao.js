@@ -409,7 +409,12 @@
     if (item.getAttribute('data-bao-bm')) return;
     // Chỉ thêm nút khi có chỗ của nút ⋮ gốc (bên phải tiêu đề). Không có thì thôi, tránh chồng lên nút khác.
     var menu = natives.length ? natives[natives.length - 1] : null;
-    if (!menu || !menu.parentNode) return;
+    var inQueue = false;
+    if (!menu || !menu.parentNode) {
+      // Dòng trong bảng danh sách phát (link có list= và index=) không có nút ⋮: gắn nút lưu ở mép phải dòng
+      inQueue = /^\/watch/.test(location.pathname) && !!item.querySelector('a[href*="list="][href*="index="]');
+      if (!inQueue) return;
+    }
     item.setAttribute('data-bao-bm', '1');
 
     var b = document.createElement('button');
@@ -422,7 +427,16 @@
       e.stopPropagation();
       toggleInfo(itemInfo(item));
     }, true);
-    menu.parentNode.insertBefore(b, menu);
+    if (inQueue) {
+      b.classList.add('bao-bm-abs');
+      try {
+        if (window.getComputedStyle(item).position === 'static') item.style.position = 'relative';
+        item.style.paddingRight = '40px';
+      } catch (e) {}
+      item.appendChild(b);
+    } else {
+      menu.parentNode.insertBefore(b, menu);
+    }
     var rr = b.getBoundingClientRect();
     if (/^\/watch/.test(location.pathname) && rr.top < 90 && rr.bottom > 0 && (window.scrollY || 0) < 30) {
       // nút nằm ở vùng trình phát / thanh trên: không dùng
@@ -445,9 +459,51 @@
       if (item) addButton(item);
     }
     hideSaveMenuItems();
+    hidePanelMenu();
+    hideShareCourse();
     refreshBookmarks();
   }
   setInterval(scanItems, 800);
+
+  // Đầu bảng danh sách phát (có "2 / 31", nút ✕ và nút ⋮): ẩn nút ⋮ nằm dưới hàng ✕, vì nó chỉ mở menu "Chia sẻ khóa học"
+  function hidePanelMenu() {
+    if (!/^\/watch/.test(location.pathname) || !document.body) return;
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n, ctr = null;
+    while ((n = w.nextNode())) {
+      if (n.nodeValue.length < 14 && /^\s*\d+\s*\/\s*\d+\s*$/.test(n.nodeValue)) { ctr = n.parentElement; break; }
+    }
+    if (!ctr) return;
+    var cr = ctr.getBoundingClientRect(), vw = window.innerWidth || 360;
+    var hdr = ctr;
+    for (var k = 0; k < 6 && hdr.parentElement; k++) {
+      var up = hdr.parentElement, links = up.querySelectorAll(WATCH_A), ids = {}, cnt = 0;
+      for (var i = 0; i < links.length; i++) { var id = vidOf(links[i]); if (id && !ids[id]) { ids[id] = 1; cnt++; } }
+      if (cnt > 1 || up.querySelector('video')) break;
+      hdr = up;
+    }
+    var c = hdr.querySelectorAll(ACTION_SEL);
+    for (var j = 0; j < c.length; j++) {
+      if (c[j].hasAttribute('data-bao-hide') || c[j].closest('.bao-bm')) continue;
+      var r = c[j].getBoundingClientRect();
+      if (r.width > 0 && r.top > cr.bottom + 6 && r.left > vw * 0.6) c[j].setAttribute('data-bao-hide', '1');
+    }
+  }
+
+  // Bảng chọn "Chia sẻ khóa học" (tính năng khóa học của YouTube): ẩn cả bảng và lớp mờ phía sau
+  function hideShareCourse() {
+    if (!document.body) return;
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n, hit = null;
+    while ((n = w.nextNode())) {
+      if (n.nodeValue.length < 40 && /^\s*(Chia sẻ (khoá|khóa) học|Share course)\s*$/i.test(n.nodeValue)) { hit = n.parentElement; break; }
+    }
+    if (!hit) return;
+    var box = null, p = hit;
+    for (var k = 0; k < 14 && p && p !== document.body && p !== document.documentElement; k++, p = p.parentElement) {
+      if (window.getComputedStyle(p).position === 'fixed' || /BOTTOM-SHEET|DIALOG|POPUP/.test(p.tagName)) box = p;
+    }
+    if (!box) box = hit.closest('button, [role="button"], [role="menuitem"], a, li') || hit;
+    box.setAttribute('data-bao-hide', '1');
+  }
 
   /* Menu ⋮ mở ra các mục "Lưu vào danh sách…": ẩn đi vì chúng đòi đăng nhập */
   var SAVE_TXT = /^(lưu|save)\b/i;
@@ -749,35 +805,42 @@
     if (b2) b2.style.top = Math.max(0, Math.round((h - 38) / 2)) + 'px';
   }
 
-  // Chữ gốc của thanh trên (ví dụ tên danh sách phát) nằm dưới logo BiEmTube thì ẩn đi cho khỏi đè nhau.
-  // Chỉ động vào chữ nằm trong thanh cố định ở mép trên, không đụng nội dung trang cuộn qua.
+  // Chữ nằm dưới logo / kính lúp BiEmTube (ví dụ tên danh sách phát ở thanh trên) thì ẩn tạm cho khỏi đè nhau;
+  // hết bị đè (cuộn đi chỗ khác) thì hiện lại
+  var underHidden = [];
   function clearUnderBrand() {
     if (!document.elementsFromPoint) return;
-    var br = document.getElementById('bao-brand');
-    if (!br) return;
-    var r = br.getBoundingClientRect();
-    if (r.width < 10 || r.height < 10 || window.getComputedStyle(br).display === 'none') return;
-    var xs = [r.left + 6, r.left + r.width * 0.35, r.left + r.width * 0.65, r.right - 6];
-    var ys = [r.top + 5, r.top + r.height / 2, r.bottom - 5];
-    for (var i = 0; i < xs.length; i++) {
-      for (var j = 0; j < ys.length; j++) {
-        var stack = document.elementsFromPoint(xs[i], ys[j]);
-        for (var k = 0; k < stack.length; k++) {
-          var el = stack[k];
-          if (el === document.documentElement || el === document.body) break;
-          if (el.closest('#bao-brand, #bao-hero, #bao-search, #bao-sbar, [data-bao-logo], [data-bao-hide]')) continue;
-          if (el.children.length === 0 && (el.textContent || '').trim() && el.getBoundingClientRect().top < 70 && inFixedBar(el)) {
-            el.setAttribute('data-bao-hide', '1');
+    var i, j, k;
+    for (i = 0; i < underHidden.length; i++) underHidden[i].removeAttribute('data-bao-ub');
+    underHidden = [];
+    var ids = ['bao-brand', 'bao-search'];
+    for (var q = 0; q < ids.length; q++) {
+      var br = document.getElementById(ids[q]);
+      if (!br) continue;
+      var r = br.getBoundingClientRect();
+      if (r.width < 10 || r.height < 10 || window.getComputedStyle(br).display === 'none') continue;
+      var xs = [r.left + 4, r.left + r.width * 0.3, r.left + r.width * 0.6, r.right - 4];
+      var ys = [r.top + 4, r.top + r.height / 2, r.bottom - 4];
+      for (i = 0; i < xs.length; i++) {
+        for (j = 0; j < ys.length; j++) {
+          var stack = document.elementsFromPoint(xs[i], ys[j]);
+          for (k = 0; k < stack.length && k < 8; k++) {
+            var el = stack[k];
+            if (el === document.documentElement || el === document.body) break;
+            if (el.closest('#bao-brand, #bao-hero, #bao-search, #bao-sbar, [data-bao-logo], [data-bao-hide]')) continue;
+            var er = el.getBoundingClientRect();
+            if (hasOwnText(el) && er.top < 70 && er.height <= 60 && er.width < (window.innerWidth || 360) * 0.97) {
+              el.setAttribute('data-bao-ub', '1');
+              underHidden.push(el);
+            }
           }
-          break;
         }
       }
     }
   }
-  function inFixedBar(el) {
-    for (var n = el, d = 0; n && n !== document.body && d < 8; n = n.parentElement, d++) {
-      var p = window.getComputedStyle(n).position;
-      if (p === 'fixed' || p === 'sticky') return true;
+  function hasOwnText(el) {
+    for (var c = el.firstChild; c; c = c.nextSibling) {
+      if (c.nodeType === 3 && c.nodeValue.trim()) return true;
     }
     return false;
   }
@@ -1019,7 +1082,7 @@
   }
   // Bài bị kẹt ở 0:00, không chịu chạy: thử các cách mạnh dần, rồi tải lại trang một lần
   var stuckStage = {};
-  function toast(msg) {
+  function diagToast(msg) {
     try {
       var t = document.getElementById('bao-toast');
       if (!t) {
@@ -1041,7 +1104,7 @@
     if (t > 3000 && st < 1) {
       stuckStage[id] = 1;
       var ps = '?'; try { if (mp && mp.getPlayerState) ps = mp.getPlayerState(); } catch (e) {}
-      toast('Đang thử phát lại… ps=' + ps + ' rs=' + v.readyState + ' ns=' + v.networkState);
+      diagToast('Đang thử phát lại… ps=' + ps + ' rs=' + v.readyState + ' ns=' + v.networkState);
       clickBigPlay();
     } else if (t > 6500 && st < 2) {
       stuckStage[id] = 2;
@@ -1053,7 +1116,7 @@
       try {
         if (!sessionStorage.getItem('bao_rl_' + id)) {
           sessionStorage.setItem('bao_rl_' + id, '1');
-          toast('Tải lại video…');
+          diagToast('Tải lại video…');
           setTimeout(function () { location.reload(); }, 400);
         }
       } catch (e) {}

@@ -352,3 +352,14 @@ html.bao-nocc .ytp-caption-segment,
 html.bao-nocc .captions-text {
   display: none !important;
 }
+
+/* Chữ nằm dưới logo/kính lúp: ẩn tạm, không làm xê dịch bố cục */
+[data-bao-ub] { visibility: hidden !important; }
+/* Nút lưu của dòng trong bảng danh sách phát: nằm mép phải, giữa dòng */
+.bao-bm.bao-bm-abs {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+}
