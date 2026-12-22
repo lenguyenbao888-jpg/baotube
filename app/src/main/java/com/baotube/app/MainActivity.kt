@@ -609,6 +609,7 @@ class MainActivity : Activity(), SettingsPanel.Host {
     /** Chế độ thường: ẩn thanh trạng thái (giờ, pin…) để nội dung sát mép trên; vuốt từ trên xuống để xem lại. */
     @Suppress("DEPRECATION")
     private fun hideStatusBarOnly() {
+        root.setPadding(0, 0, 0, 0)
         window.statusBarColor = Color.TRANSPARENT
         window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
@@ -617,12 +618,31 @@ class MainActivity : Activity(), SettingsPanel.Host {
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
     }
 
+    /** Mọi trang: hiện giờ + pin, đẩy nội dung xuống dưới thanh trạng thái để không bị che. */
+    @Suppress("DEPRECATION")
+    private fun showStatusBar() {
+        window.statusBarColor = Color.BLACK
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+        root.setPadding(0, statusBarHeight(), 0, 0)
+    }
+
+    private fun statusBarHeight(): Int {
+        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (id > 0) resources.getDimensionPixelSize(id) else (24 * resources.displayMetrics.density).toInt()
+    }
+
     private fun applySystemBars() {
-        if (customView != null) hideSystemBars() else hideStatusBarOnly()
+        when {
+            customView != null -> hideSystemBars()
+            else -> showStatusBar()
+        }
     }
 
     @Suppress("DEPRECATION")
     private fun hideSystemBars() {
+        root.setPadding(0, 0, 0, 0)
         window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
@@ -642,7 +662,7 @@ class MainActivity : Activity(), SettingsPanel.Host {
         fab.visibility = View.VISIBLE
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        hideStatusBarOnly()
+        applySystemBars()
     }
 
     // ------------------------------------------- Nút cài đặt nổi (kéo + dính cạnh)

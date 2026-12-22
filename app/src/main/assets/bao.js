@@ -868,7 +868,10 @@
   // Chỉ coi là "bạn tự bấm dừng" khi video đang xem không đổi từ lúc chạm tới lúc dừng
   // (chạm sang bài khác thì video cũ tự dừng, không được tính là bạn dừng bài mới)
   document.addEventListener('pause', function (e) {
-    if (e.target && e.target.tagName === 'VIDEO' && Date.now() - lastTouch < 1500) {
+    // Chỉ tính là bạn tự dừng khi bài đã thật sự chạy được một lúc (không phải lần dừng khi đang tải)
+    var tv = e.target;
+    if (tv && tv.tagName === 'VIDEO' && Date.now() - lastTouch < 1500 &&
+        tv.currentTime > 2 && !tv.ended && tv.readyState >= 3) {
       var id = videoId();
       if (id && id === lastTouchId) userPaused[id] = true;
     }
@@ -877,21 +880,35 @@
     var id = videoId();
     if (id && e.target && e.target.tagName === 'VIDEO') delete userPaused[id];
   }, true);
+  function clickBigPlay() {
+    var b = document.querySelector('.ytp-large-play-button, button[aria-label="Phát"], button[aria-label="Play"]');
+    if (b && b.offsetWidth > 0) { try { b.click(); } catch (e) {} }
+  }
   function autoPlay() {
     if (!/^\/watch/.test(location.pathname)) return;
     var v = document.querySelector('video'), id = videoId();
     if (id !== curAutoId) { curAutoId = id; playTries[id] = 0; if (id) delete userPaused[id]; }
     if (!v || !id || userPaused[id] || v.ended || !v.paused) return;
-    if ((playTries[id] = (playTries[id] || 0) + 1) > 45) return;
+    var n = playTries[id] = (playTries[id] || 0) + 1;
+    if (n > 150) return;
     var p;
     try { p = v.play(); } catch (e) {}
-    if (p && p.catch) {
-      p.catch(function () {
-        var b = document.querySelector('.ytp-large-play-button, button[aria-label="Phát"], button[aria-label="Play"]');
-        if (b) b.click();
-      });
+    if (p && p.catch) p.catch(function () { if (v.paused) clickBigPlay(); });
+    // Video chưa có nguồn hoặc lệnh play() bị treo: bấm nút phát lớn như người dùng
+    if (n >= 3 && n % 3 === 0) {
+      setTimeout(function () { if (v.paused && !userPaused[id] && /^\/watch/.test(location.pathname)) clickBigPlay(); }, 400);
     }
   }
+  // Video vừa tải xong dữ liệu: thử phát ngay, không đợi nhịp 1 giây
+  ['loadeddata', 'canplay'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) {
+      if (!e.target || e.target.tagName !== 'VIDEO') return;
+      var id = videoId();
+      if (!id || !/^\/watch/.test(location.pathname) || userPaused[id]) return;
+      playTries[id] = 0;
+      if (e.target.paused && !e.target.ended) { try { var q = e.target.play(); if (q && q.catch) q.catch(function () {}); } catch (x) {} }
+    }, true);
+  });
   setInterval(autoPlay, 1000);
 
   /* ----------------------------------- Lệnh từ nút thông báo (phát/tạm dừng) */
