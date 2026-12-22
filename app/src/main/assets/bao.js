@@ -582,6 +582,9 @@
   }
 
   /* Lớp phủ của BiEmTube: logo góc trên trái (trang trong) và nút tìm kiếm khi trang không có sẵn */
+  // Vùng nội dung (danh sách bài, nút lưu…): không phải nút của thanh trên cùng
+  var LIST_AREA = '.bao-bm, ytm-browse, ytm-search, ytm-watch, ytm-item-section-renderer, ytm-rich-grid-renderer, ytm-rich-item-renderer, ytm-video-with-context-renderer, ytm-compact-video-renderer, ytm-single-column-watch-next-results-renderer';
+  var wantRight = -1, wantSame = 0;
   function ensureOverlay() {
     var root = document.body;
     if (!root) return;
@@ -649,10 +652,15 @@
         else has = true;
       }
       else if (/^\/watch/.test(location.pathname) && r.right > vw * 0.8 && r.width <= 64) cn.setAttribute('data-bao-hide', '1');
-      else if (r.right > vw * 0.7) leftMost = Math.min(leftMost, r.left);
+      else if (r.right > vw * 0.7 && !cn.closest(LIST_AREA)) leftMost = Math.min(leftMost, r.left);
     }
     var sbtn = document.getElementById('bao-search');
-    if (sbtn) sbtn.style.right = (leftMost < vw ? Math.round(vw - leftMost + 6) : 8) + 'px';
+    if (sbtn) {
+      // Chỉ đổi vị trí khi kết quả giống nhau 2 lần liên tiếp, tránh nút nhảy qua lại khi lướt danh sách
+      var want = leftMost < vw ? Math.round(vw - leftMost + 6) : 8;
+      if (want === wantRight) { if (++wantSame >= 2) sbtn.style.right = want + 'px'; }
+      else { wantRight = want; wantSame = 1; }
+    }
     document.documentElement.classList.toggle('bao-needsearch', !has);
   }
 
