@@ -203,24 +203,25 @@ html:not(.bao-onhome) [data-bao-logo] {
 }
 #bao-brand {
   position: fixed;
-  top: 8px;
+  top: 7px;
   left: 10px;
   z-index: 2147483000;
   display: none;
   align-items: center;
-  gap: 6px;
-  padding: 3px 10px 3px 4px;
-  border-radius: 18px;
-  background: rgba(0, 0, 0, 0.5);
-  font: 700 16px/1 sans-serif;
-  letter-spacing: -0.3px;
+  gap: 8px;
+  padding: 3px 12px 3px 4px;
+  border-radius: 20px;
+  background: transparent;
+  font: 700 20px/1 sans-serif;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  letter-spacing: -0.5px;
   color: #fff;
 }
 #bao-brand::before {
   content: "";
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
   background: var(--bao-logo) center / cover no-repeat;
 }
 #bao-brand b {
@@ -351,4 +352,33 @@ html.bao-typing #bao-hero {
 #bao-brand, #bao-hero {
   white-space: nowrap;
   overflow: visible;
+}
+
+/* Phụ đề: ẩn khi tắt */
+html.bao-nocc .ytp-caption-window-container,
+html.bao-nocc .caption-window,
+html.bao-nocc .ytp-caption-segment,
+html.bao-nocc .captions-text {
+  display: none !important;
+}
+/* Nút "Phụ đề" (chỉ hiện ở trang xem), nằm bên trái kính lúp */
+#bao-cc {
+  position: fixed;
+  top: 10px;
+  right: 54px;
+  z-index: 2147483000;
+  display: none;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  background: transparent;
+  color: #fff;
+  font: 700 13px/1 sans-serif;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+#bao-cc.on {
+  background: #0C9448;
+  border-color: #0C9448;
 }

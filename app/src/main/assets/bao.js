@@ -121,19 +121,29 @@
     '.ytp-ad-overlay-close-container'
   ].join(',');
 
+  // Khung quảng cáo thật của YouTube (nhãn ad-showing một mình có thể còn sót lại sau khi quảng cáo hết)
+  var AD_UI = '.ytp-ad-player-overlay, .ytp-ad-player-overlay-layout, .ytp-ad-simple-ad-badge, .ytp-ad-text, ' +
+    '.ytp-ad-preview-container, .ytp-ad-skip-button-container, .ytp-ad-badge-container, .ad-interrupting';
+  var MAX_AD_SEC = 120; // video dài hơn mức này là bài hát, không bao giờ tua
+
   function adTick() {
     var v = document.querySelector('video');
     if (!v) return;
     var player = document.querySelector('#movie_player, .html5-video-player');
     var adShowing = !!(player && player.classList.contains('ad-showing')) ||
       !!document.querySelector('.ad-showing');
+    var dur = v.duration;
+    var isAd = cfg.blockAds && adShowing && !!document.querySelector(AD_UI) &&
+      (!isFinite(dur) || dur <= MAX_AD_SEC);
 
-    if (cfg.blockAds && adShowing) {
+    if (isAd) {
       try {
         if (!v.__baoAd) { v.__baoAd = true; v.__baoMuted = v.muted; }
         v.muted = true;
         v.playbackRate = 16;
-        if (isFinite(v.duration) && v.duration > 0) v.currentTime = v.duration;
+        // Chỉ tua một lần cho mỗi video quảng cáo
+        var key = (v.currentSrc || '') + '|' + dur;
+        if (isFinite(dur) && dur > 0 && v.__baoSeekKey !== key) { v.__baoSeekKey = key; v.currentTime = dur; }
         var btns = document.querySelectorAll(SKIP_SELECTORS);
         for (var i = 0; i < btns.length; i++) { try { btns[i].click(); } catch (e) {} }
         if (v.paused && !v.ended) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
@@ -582,6 +592,18 @@
   }
 
   /* Lớp phủ của BiEmTube: logo góc trên trái (trang trong) và nút tìm kiếm khi trang không có sẵn */
+  // Phụ đề: mặc định tắt, nhớ lựa chọn của bạn
+  var ccOn = false;
+  try { ccOn = localStorage.getItem('bao_cc') === '1'; } catch (e) {}
+  function applyCC() {
+    document.documentElement.classList.toggle('bao-nocc', !ccOn);
+    var b = document.getElementById('bao-cc');
+    if (b) {
+      b.classList.toggle('on', ccOn);
+      b.style.display = /^\/watch/.test(location.pathname) ? 'flex' : 'none';
+      b.setAttribute('aria-pressed', ccOn ? 'true' : 'false');
+    }
+  }
   // Vùng nội dung (danh sách bài, nút lưu…): không phải nút của thanh trên cùng
   var LIST_AREA = '.bao-bm, ytm-browse, ytm-search, ytm-watch, ytm-item-section-renderer, ytm-rich-grid-renderer, ytm-rich-item-renderer, ytm-video-with-context-renderer, ytm-compact-video-renderer, ytm-single-column-watch-next-results-renderer';
   var wantRight = -1, wantSame = 0;
@@ -595,6 +617,26 @@
       br.addEventListener('click', function () { location.href = '/'; });
       root.appendChild(br);
     }
+    // Nút "Phụ đề": bật/tắt phụ đề video (nhớ lựa chọn; mặc định tắt)
+    if (!document.getElementById('bao-cc')) {
+      var cc = document.createElement('button');
+      cc.id = 'bao-cc';
+      cc.type = 'button';
+      cc.textContent = 'Phụ đề';
+      cc.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        ccOn = !ccOn;
+        try { localStorage.setItem('bao_cc', ccOn ? '1' : '0'); } catch (x) {}
+        applyCC();
+        if (ccOn) {
+          // Bật: nếu trình phát đang tắt phụ đề thì bấm nút phụ đề gốc để nó hiện lên
+          var nb = document.querySelector('.ytp-subtitles-button[aria-pressed="false"], button[aria-label*="Phụ đề"][aria-pressed="false"]');
+          if (nb) { try { nb.click(); } catch (x) {} }
+        }
+      });
+      root.appendChild(cc);
+    }
+    applyCC();
     if (!document.getElementById('bao-search')) {
       var sb = document.createElement('button');
       sb.id = 'bao-search';
@@ -917,6 +959,32 @@
       if (e.target.paused && !e.target.ended) { try { var q = e.target.play(); if (q && q.catch) q.catch(function () {}); } catch (x) {} }
     }, true);
   });
+  // Tự cứu: bài hát vừa mở mà "kết thúc" ngay trong vài giây đầu (khi bạn không chạm màn hình) -> về đầu bài, phát lại
+  var seenId = null, idStart = {}, rescued = {};
+  function noteId() {
+    var id = videoId();
+    if (id && id !== seenId) { seenId = id; idStart[id] = Date.now(); }
+    return id;
+  }
+  ['loadstart', 'loadeddata', 'playing', 'timeupdate'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) {
+      if (e.target && e.target.tagName === 'VIDEO' && /^\/watch/.test(location.pathname)) noteId();
+    }, true);
+  });
+  document.addEventListener('ended', function (e) {
+    var v = e.target;
+    if (!v || v.tagName !== 'VIDEO' || !/^\/watch/.test(location.pathname)) return;
+    var id = noteId();
+    if (!id || rescued[id] || !isFinite(v.duration) || v.duration <= MAX_AD_SEC) return;
+    var started = idStart[id] || Date.now();
+    if (Date.now() - started > 8000) return;       // đã nghe được một lúc: kết thúc thật
+    if (lastTouch > started + 300) return;          // bạn có chạm màn hình sau khi mở bài
+    rescued[id] = true;
+    setTimeout(function () {
+      try { v.currentTime = 0; var q = v.play(); if (q && q.catch) q.catch(function () { clickBigPlay(); }); } catch (x) {}
+    }, 150);
+  }, true);
+
   setInterval(autoPlay, 1000);
 
   /* ----------------------------------- Lệnh từ nút thông báo (phát/tạm dừng) */
