@@ -854,8 +854,10 @@
     if (window.getComputedStyle(br).display === 'none' || document.querySelector('[data-bao-logo]')) return;
     var brr = br.getBoundingClientRect();
     if (brr.width < 10 || brr.top > 80) return;
-    var vw = window.innerWidth || 360, x = brr.left + Math.min(24, brr.width / 2), y = brr.top + brr.height / 2;
-    var st = document.elementsFromPoint(x, y), best = null, ba = 1e9, i;
+    var vw = window.innerWidth || 360, y = brr.top + brr.height / 2;
+    var xs = [brr.right - 6, brr.left + brr.width * 0.6, brr.left + brr.width * 0.35, brr.left + 24], st = [], i, xi;
+    for (xi = 0; xi < xs.length; xi++) { var s1 = document.elementsFromPoint(xs[xi], y); for (i = 0; i < s1.length; i++) if (st.indexOf(s1[i]) < 0) st.push(s1[i]); }
+    var best = null, ba = 1e9;
     var tb0 = document.querySelector('ytm-mobile-topbar-renderer, header.mobile-topbar-header, header');
     for (i = 0; i < st.length; i++) {
       var c = st[i];
@@ -959,15 +961,19 @@
   }
   setInterval(skipEmptyHome, 1000);
 
-  /* Nút micro của YouTube dùng Web Speech (WebView không có): chuyển sang nhận dạng giọng nói của Android */
+  /* Nút micro: ưu tiên micro của YouTube. Nếu sau ~3,5 giây nó không chuyển sang "Đang nghe" thì mở micro của điện thoại thay thế */
+  var micTimer = 0;
   document.addEventListener('click', function (e) {
     var t = e.target, el = t && t.closest ? t.closest('[aria-label], [title]') : null;
     if (!el) return;
     var lb = (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('title') || '');
-    if (/giọng nói|voice search|search with your voice/i.test(lb) && window.BaoBridge && window.BaoBridge.voiceSearch) {
-      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-      try { window.BaoBridge.voiceSearch(); } catch (x) {}
-    }
+    if (!/giọng nói|voice search|search with your voice/i.test(lb)) return;
+    clearTimeout(micTimer);
+    micTimer = setTimeout(function () {
+      var txt = (document.body && document.body.innerText) || '';
+      if (/Đang nghe|Listening|Nói bây giờ|Speak now/i.test(txt)) return; // micro của YouTube đang hoạt động
+      try { if (window.BaoBridge && window.BaoBridge.voiceSearch) window.BaoBridge.voiceSearch(); } catch (x) {}
+    }, 3500);
   }, true);
 
   /* Nút "Thu nhỏ": hiện khi xem video mà màn hình đang nằm ngang; bấm để về chiều dọc */
