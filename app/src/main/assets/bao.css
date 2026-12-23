@@ -369,3 +369,17 @@ html.bao-nocc .captions-text {
   bottom: 6px;
   transform: none;
 }
+
+/* Tìm bằng giọng nói: ẩn logo/kính lúp của BiEmTube, dòng trạng thái nằm giữa màn hình */
+html.bao-voice #bao-brand,
+html.bao-voice #bao-search { display: none !important; }
+[data-bao-voice] {
+  position: fixed !important;
+  top: 36% !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: auto !important;
+  text-align: center !important;
+  z-index: 2147482000 !important;
+  font-size: 22px !important;
+}

@@ -848,18 +848,28 @@
 
   // Trang kết quả: thanh tìm kiếm của YouTube bắt đầu sau chữ BiEmTube, không nằm đè lên nhau
   function shortenSearchBox() {
-    var br = document.getElementById('bao-brand');
-    if (!br || window.getComputedStyle(br).display === 'none') return;
-    var brr = br.getBoundingClientRect();
-    if (brr.width < 10) return;
-    var vw = window.innerWidth || 360, inputs = document.querySelectorAll('input[type="text"], input[type="search"], input:not([type])');
+    var brr = null, obs = [document.getElementById('bao-brand'), document.querySelector('[data-bao-logo]')];
+    for (var q = 0; q < obs.length; q++) {
+      var ob = obs[q];
+      if (!ob) continue;
+      var cs = window.getComputedStyle(ob);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      var orr = ob.getBoundingClientRect();
+      if (orr.width < 10 || orr.top > 80) continue;
+      if (!brr || orr.right > brr.right) brr = orr;
+    }
+    if (!brr) return;
+    var vw = window.innerWidth || 360, inputs = document.querySelectorAll('input[type="text"], input[type="search"], input:not([type]), ytm-search-box, [role="search"], [aria-label*="Tìm"], [aria-label*="tìm"], [aria-label*="Search"], [placeholder]');
     for (var i = 0; i < inputs.length; i++) {
       var inp = inputs[i];
-      if (inp.closest('#bao-sbar, [data-bao-hide]')) continue;
+      if (inp.closest('#bao-sbar, #bao-brand, #bao-search, [data-bao-hide], [data-bao-logo]')) continue;
+      var ir0 = inp.getBoundingClientRect();
+      if (ir0.top > 80 || ir0.height < 16 || ir0.height > 70 || ir0.width < vw * 0.2) continue;
       var box = inp, best = null, k;
       for (k = 0; k < 6 && box && box !== document.body; k++, box = box.parentElement) {
         var r = box.getBoundingClientRect();
         if (r.top > 80 || r.height > 70 || r.height < 20) break;
+        if (box.querySelector('[data-bao-logo], #bao-brand') || box.hasAttribute('data-bao-logo')) break; // không dịch cả thanh chứa logo
         if (r.width > vw * 0.4) best = box;
       }
       if (!best) continue;
@@ -871,6 +881,28 @@
       best.style.setProperty('max-width', Math.max(80, Math.round(rb.width - delta)) + 'px', 'important');
     }
   }
+
+  /* Màn hình tìm bằng giọng nói của YouTube: ẩn dòng giải thích dài, đưa dòng "Đang nghe…" ra giữa, ẩn logo BiEmTube cho khỏi đè */
+  var VOICE_SHORT = /^\s*(Đang nghe|Nói bây giờ|Hãy nói|Listening|Speak now|Tìm kiếm bằng giọng nói|Search with your voice)[\s.…!]*$/i;
+  function voiceTick() {
+    if (!document.body) return;
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n, found = false, vw = window.innerWidth || 360;
+    while ((n = w.nextNode())) {
+      var v = n.nodeValue, el = n.parentElement;
+      if (!el || el.closest('#bao-brand, #bao-sbar, #bao-hero, #bao-search')) continue;
+      if (v.length < 40 && VOICE_SHORT.test(v)) {
+        var r = el.getBoundingClientRect();
+        if (r.width && r.top < 220) { el.setAttribute('data-bao-voice', '1'); found = true; }
+      } else if (v.length >= 30 && v.length < 400 && /giọng nói|voice search/i.test(v) && /quyền|micro|cài đặt|permission|settings/i.test(v)) {
+        var r2 = el.getBoundingClientRect();
+        if (r2.width && r2.top < 260) { el.setAttribute('data-bao-hide', '1'); found = true; }
+      }
+    }
+    var hasMark = !!document.querySelector('[data-bao-voice]');
+    var voiceOn = found || (hasMark && !!Array.prototype.slice.call(document.querySelectorAll('[data-bao-voice]')).some(function (e) { return e.getBoundingClientRect().width > 0; }));
+    document.documentElement.classList.toggle('bao-voice', voiceOn);
+  }
+  setInterval(voiceTick, 500);
 
   // Căn logo và kính lúp giữa theo chiều dọc của thanh đen trên cùng
   function centerOverlays() {
