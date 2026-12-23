@@ -360,6 +360,16 @@ class MainActivity : Activity(), SettingsPanel.Host {
             }
         }
 
+        /** Nút "Thu nhỏ" của BiEmTube: ép về chiều dọc rồi trả lại quyền xoay tự do. */
+        @JavascriptInterface
+        fun backToPortrait() {
+            runOnUiThread {
+                if (customView != null) exitFullscreen()
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                web.postDelayed({ requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }, 1500)
+            }
+        }
+
         @JavascriptInterface
         fun openSearch() {
             runOnUiThread { showSearchBar() }

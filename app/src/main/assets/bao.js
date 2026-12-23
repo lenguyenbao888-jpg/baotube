@@ -874,13 +874,57 @@
       }
       if (!best) continue;
       var rb = best.getBoundingClientRect();
-      if (rb.top > 70 || rb.left >= brr.right + 4) continue;
-      var delta = Math.round(brr.right + 8 - rb.left);
-      if (delta <= 0 || delta > vw * 0.6) continue;
+      if (rb.top > 70) continue;
+      // Vị trí/độ rộng tự nhiên (trước khi ta dịch), để tính lại khi logo đổi kích thước (lúc mới mở app)
+      var cur = best.__baoDelta || 0, nat = rb.left - cur, natW = rb.width + cur;
+      if (best.__baoNatW) natW = best.__baoNatW; else best.__baoNatW = natW;
+      var delta = Math.round(brr.right + 8 - nat);
+      if (delta < 0 || delta > vw * 0.6) delta = 0;
+      if (Math.abs(delta - cur) < 2) continue;
+      best.__baoDelta = delta;
+      if (delta === 0) { best.style.removeProperty('margin-left'); best.style.removeProperty('max-width'); continue; }
       best.style.setProperty('margin-left', delta + 'px', 'important');
-      best.style.setProperty('max-width', Math.max(80, Math.round(rb.width - delta)) + 'px', 'important');
+      best.style.setProperty('max-width', Math.max(80, Math.round(natW - delta)) + 'px', 'important');
     }
   }
+
+  /* Trang chủ trống ("Thử tìm kiếm để bắt đầu"): chuyển thẳng sang danh sách nhạc có sẵn, khỏi phải tìm */
+  var bootAt = Date.now();
+  function skipEmptyHome() {
+    if (location.pathname !== '/' && location.pathname !== '') return;
+    var ae = document.activeElement;
+    if (ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && !ae.closest('#bao-sbar')) return; // đang gõ tìm kiếm
+    var noList = !document.querySelector(WATCH_A);
+    if (!(emptyHome || (noList && Date.now() - bootAt > 4000))) return;
+    try {
+      if (sessionStorage.getItem('bao_home_skip') === String(Math.floor(Date.now() / 4000))) return;
+      sessionStorage.setItem('bao_home_skip', String(Math.floor(Date.now() / 4000)));
+    } catch (e) {}
+    var KW = ['nhạc bolero', 'nhạc liên khúc', 'nhạc remix', 'nhạc tiktok', 'nhạc AI', 'nhạc trữ tình'];
+    location.replace('/results?search_query=' + encodeURIComponent(KW[Math.floor(Math.random() * KW.length)]) + '&hl=vi');
+  }
+  setInterval(skipEmptyHome, 1000);
+
+  /* Nút "Thu nhỏ": hiện khi xem video mà màn hình đang nằm ngang; bấm để về chiều dọc */
+  function landscapeBtn() {
+    var on = /^\/watch/.test(location.pathname) && (window.innerWidth || 0) > (window.innerHeight || 0) && !!document.body;
+    var b = document.getElementById('bao-shrink');
+    if (!on) { if (b) b.style.display = 'none'; return; }
+    if (!b) {
+      b = document.createElement('button');
+      b.id = 'bao-shrink'; b.type = 'button'; b.textContent = '⤡ Thu nhỏ';
+      b.style.cssText = 'position:fixed;top:8px;right:60px;z-index:2147483600;background:rgba(12,148,72,.92);color:#fff;border:0;border-radius:18px;padding:8px 14px;font:700 14px sans-serif';
+      b.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen(); } catch (x) {}
+        try { if (window.BaoBridge && window.BaoBridge.backToPortrait) window.BaoBridge.backToPortrait(); } catch (x) {}
+      }, true);
+      document.body.appendChild(b);
+    }
+    b.style.display = 'block';
+  }
+  setInterval(landscapeBtn, 700);
+  window.addEventListener('resize', landscapeBtn);
 
   /* Màn hình tìm bằng giọng nói của YouTube: ẩn dòng giải thích dài, đưa dòng "Đang nghe…" ra giữa, ẩn logo BiEmTube cho khỏi đè */
   var VOICE_SHORT = /^\s*(Đang nghe|Nói bây giờ|Hãy nói|Listening|Speak now|Tìm kiếm bằng giọng nói|Search with your voice)[\s.…!]*$/i;
