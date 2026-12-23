@@ -1221,25 +1221,17 @@
       clickBigPlay();
     } else if (t > 5000 && st < 2) {
       stuckStage[id] = 2; humanPlay(v);
-    } else if (t > 7000 && st < 3) {
+    } else if (t > 8000 && st < 3) {
       stuckStage[id] = 3;
-      // Trình phát đang "buffering" nhưng không có dữ liệu (readyState<2): chạm/phát vô ích, nạp lại video bằng chính API của trình phát
-      var buffering = false; try { buffering = !!(mp && mp.getPlayerState && mp.getPlayerState() === 3) && v.readyState < 2; } catch (e) {}
-      if (buffering) {
-        diagToast('Video không tải được dữ liệu, đang nạp lại…');
-        try { if (mp && mp.loadVideoById) { mp.loadVideoById(id); return; } } catch (e) {}
-      }
       try { if (mp && mp.seekTo) mp.seekTo(0, true); } catch (e) {}
       ytPlay(); humanPlay(mainVideo() || v);
-    } else if (t > 13000 && st < 4) {
+    } else if (t > 12000 && st < 4) {
       stuckStage[id] = 4;
-      // Vẫn chưa có dữ liệu: tải lại hẳn trang video (tối đa 2 lần mỗi video)
       try {
-        var key = 'bao_rl_' + id, c = parseInt(sessionStorage.getItem(key) || '0', 10);
-        if (c < 2 && v.readyState < 3) {
-          sessionStorage.setItem(key, String(c + 1));
+        if (!sessionStorage.getItem('bao_rl_' + id)) {
+          sessionStorage.setItem('bao_rl_' + id, '1');
           diagToast('Tải lại video…');
-          setTimeout(function () { location.replace(location.href); }, 400);
+          setTimeout(function () { location.reload(); }, 400);
         }
       } catch (e) {}
     }
