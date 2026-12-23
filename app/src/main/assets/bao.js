@@ -842,7 +842,34 @@
     }
     document.documentElement.classList.toggle('bao-needsearch', !has || /^\/watch/.test(location.pathname));
     centerOverlays();
+    shortenSearchBox();
     clearUnderBrand();
+  }
+
+  // Trang kết quả: thanh tìm kiếm của YouTube bắt đầu sau chữ BiEmTube, không nằm đè lên nhau
+  function shortenSearchBox() {
+    var br = document.getElementById('bao-brand');
+    if (!br || window.getComputedStyle(br).display === 'none') return;
+    var brr = br.getBoundingClientRect();
+    if (brr.width < 10) return;
+    var vw = window.innerWidth || 360, inputs = document.querySelectorAll('input[type="text"], input[type="search"], input:not([type])');
+    for (var i = 0; i < inputs.length; i++) {
+      var inp = inputs[i];
+      if (inp.closest('#bao-sbar, [data-bao-hide]')) continue;
+      var box = inp, best = null, k;
+      for (k = 0; k < 6 && box && box !== document.body; k++, box = box.parentElement) {
+        var r = box.getBoundingClientRect();
+        if (r.top > 80 || r.height > 70 || r.height < 20) break;
+        if (r.width > vw * 0.4) best = box;
+      }
+      if (!best) continue;
+      var rb = best.getBoundingClientRect();
+      if (rb.top > 70 || rb.left >= brr.right + 4) continue;
+      var delta = Math.round(brr.right + 8 - rb.left);
+      if (delta <= 0 || delta > vw * 0.6) continue;
+      best.style.setProperty('margin-left', delta + 'px', 'important');
+      best.style.setProperty('max-width', Math.max(80, Math.round(rb.width - delta)) + 'px', 'important');
+    }
   }
 
   // Căn logo và kính lúp giữa theo chiều dọc của thanh đen trên cùng
@@ -1156,6 +1183,7 @@
   // Bài bị kẹt ở 0:00, không chịu chạy: thử các cách mạnh dần, rồi tải lại trang một lần
   var stuckStage = {};
   function diagToast(msg) {
+    return; // không hiện thông báo chẩn đoán nữa
     try {
       var t = document.getElementById('bao-toast');
       if (!t) {

@@ -462,20 +462,10 @@ class MainActivity : Activity(), SettingsPanel.Host {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.BLACK)
-            setPadding(0, dp(24), 0, 0)
             visibility = View.GONE
             isClickable = true
         }
-        val top = TextView(this).apply {
-            text = "←  Về bài đang nghe"
-            setTextColor(Color.parseColor("#12B35A"))
-            textSize = 15f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), 0, dp(16), 0)
-            setOnClickListener { closeOverlay() }
-        }
-        box.addView(top, LinearLayout.LayoutParams(MATCH, dp(44)))
+        // Không còn thanh "Về bài đang nghe": bấm nút Quay lại của điện thoại để đóng kết quả tìm kiếm
 
         val ow = WebView(this)
         ow.setBackgroundColor(Color.BLACK)

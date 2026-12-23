@@ -110,6 +110,7 @@ class SettingsPanel(
         drawer.addView(content, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
         drawer.addView(buildTabs(), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
+        updateSavedCount()
 
         val footer = TextView(activity).apply {
             text = "Zalo : 0905.844.522"
@@ -382,9 +383,18 @@ class SettingsPanel(
         return row
     }
 
+    /** Ghi số video đã lưu ngay trên tab "Đã lưu". */
+    fun updateSavedCount(n: Int = SavedStore.list().size) {
+        if (tabViews.size < 2) return
+        val tv = tabViews[1].getChildAt(1) as? TextView ?: return
+        val base = activity.getString(R.string.tab_saved)
+        tv.text = if (n > 0) "$base ($n)" else base
+    }
+
     /** Dựng lại danh sách video đã lưu. */
     fun refreshSaved() {
         val items = SavedStore.list()
+        updateSavedCount(items.size)
         savedList.removeAllViews()
         savedEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
         for (item in items) savedList.addView(savedRow(item), LinearLayout.LayoutParams(MATCH, WRAP))
