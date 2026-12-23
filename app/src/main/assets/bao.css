@@ -363,3 +363,9 @@ html.bao-nocc .captions-text {
   transform: translateY(-50%);
   z-index: 5;
 }
+/* Dòng video ở trang chủ/danh sách không có ⋮ gốc: nút lưu nằm góc dưới bên phải (cạnh tiêu đề) */
+.bao-bm.bao-bm-abs.bao-bm-bot {
+  top: auto;
+  bottom: 6px;
+  transform: none;
+}
