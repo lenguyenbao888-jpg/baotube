@@ -6,6 +6,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.speech.RecognizerIntent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -370,6 +371,23 @@ class MainActivity : Activity(), SettingsPanel.Host {
             }
         }
 
+        /** Tìm bằng giọng nói: dùng bộ nhận dạng giọng nói của Android (WebView không có sẵn). */
+        @JavascriptInterface
+        fun voiceSearch() {
+            runOnUiThread {
+                try {
+                    val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "vi-VN")
+                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Nói tên bài hát hoặc ca sĩ…")
+                    }
+                    startActivityForResult(i, 77)
+                } catch (e: Exception) {
+                    android.widget.Toast.makeText(this@MainActivity, "Máy chưa có tính năng nhận dạng giọng nói", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
         @JavascriptInterface
         fun openSearch() {
             runOnUiThread { showSearchBar() }
@@ -425,6 +443,15 @@ class MainActivity : Activity(), SettingsPanel.Host {
     }
 
     private var pendingWebPermission: PermissionRequest? = null
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 77 && resultCode == RESULT_OK) {
+            val text = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!text.isNullOrBlank()) openSearchResults(text)
+        }
+    }
 
     private fun handleWebPermission(request: PermissionRequest) {
         val wantsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)

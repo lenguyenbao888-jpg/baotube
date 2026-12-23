@@ -848,6 +848,25 @@
 
   // Trang kết quả: thanh tìm kiếm của YouTube bắt đầu sau chữ BiEmTube, không nằm đè lên nhau
   function shortenSearchBox() {
+    // Cách chắc chắn nhất: chừa chỗ bên trái của cả thanh trên cùng cho logo (chỉ khi logo là lớp phủ BiEmTube)
+    try {
+      var tb0 = document.querySelector('ytm-mobile-topbar-renderer, header.mobile-topbar-header, header');
+      var b0 = document.getElementById('bao-brand');
+      if (tb0) {
+        var show = b0 && window.getComputedStyle(b0).display !== 'none' && b0.getBoundingClientRect().width > 10 && !document.querySelector('[data-bao-logo]');
+        if (show) {
+          var pl = Math.round(b0.getBoundingClientRect().right + 8);
+          if (tb0.__baoPad !== pl) {
+            tb0.__baoPad = pl;
+            tb0.style.setProperty('box-sizing', 'border-box', 'important');
+            tb0.style.setProperty('padding-left', pl + 'px', 'important');
+          }
+        } else if (tb0.__baoPad) {
+          tb0.__baoPad = 0;
+          tb0.style.removeProperty('padding-left');
+        }
+      }
+    } catch (e) {}
     var brr = null, obs = [document.getElementById('bao-brand'), document.querySelector('[data-bao-logo]')];
     for (var q = 0; q < obs.length; q++) {
       var ob = obs[q];
@@ -904,6 +923,17 @@
     location.replace('/results?search_query=' + encodeURIComponent(KW[Math.floor(Math.random() * KW.length)]) + '&hl=vi');
   }
   setInterval(skipEmptyHome, 1000);
+
+  /* Nút micro của YouTube dùng Web Speech (WebView không có): chuyển sang nhận dạng giọng nói của Android */
+  document.addEventListener('click', function (e) {
+    var t = e.target, el = t && t.closest ? t.closest('[aria-label], [title]') : null;
+    if (!el) return;
+    var lb = (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('title') || '');
+    if (/giọng nói|voice search|search with your voice/i.test(lb) && window.BaoBridge && window.BaoBridge.voiceSearch) {
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      try { window.BaoBridge.voiceSearch(); } catch (x) {}
+    }
+  }, true);
 
   /* Nút "Thu nhỏ": hiện khi xem video mà màn hình đang nằm ngang; bấm để về chiều dọc */
   function landscapeBtn() {
