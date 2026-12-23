@@ -847,7 +847,42 @@
   }
 
   // Trang kết quả: thanh tìm kiếm của YouTube bắt đầu sau chữ BiEmTube, không nằm đè lên nhau
+  /* Tìm đúng cái thanh nằm dưới chữ BiEmTube bằng cách "chọc" vào điểm đó, rồi đẩy thanh sang phải */
+  function fixBarByPoint() {
+    var br = document.getElementById('bao-brand');
+    if (!br || !document.elementsFromPoint) return;
+    if (window.getComputedStyle(br).display === 'none' || document.querySelector('[data-bao-logo]')) return;
+    var brr = br.getBoundingClientRect();
+    if (brr.width < 10 || brr.top > 80) return;
+    var vw = window.innerWidth || 360, x = brr.left + Math.min(24, brr.width / 2), y = brr.top + brr.height / 2;
+    var st = document.elementsFromPoint(x, y), best = null, ba = 1e9, i;
+    var tb0 = document.querySelector('ytm-mobile-topbar-renderer, header.mobile-topbar-header, header');
+    for (i = 0; i < st.length; i++) {
+      var c = st[i];
+      if (c === document.body || c === document.documentElement || c === tb0 || (c.id && c.id.indexOf('bao-') === 0) || (c.closest && c.closest('#bao-brand, #bao-search, #bao-sbar'))) continue;
+      var r = c.getBoundingClientRect();
+      if (r.top > 80 || r.height < 24 || r.height > 70 || r.width < vw * 0.4 || r.width >= vw - 1) continue;
+      var cs = window.getComputedStyle(c);
+      var vis = (parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none') || (cs.backgroundColor && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor));
+      if (!vis) continue;
+      var a = r.width * r.height;
+      if (a < ba) { ba = a; best = c; }
+    }
+    if (!best) return;
+    var rb = best.getBoundingClientRect(), cur = best.__baoDelta2 || 0, nat = rb.left - cur;
+    if (!best.__baoNatW2) best.__baoNatW2 = rb.width + cur;
+    var delta = Math.round(brr.right + 8 - nat);
+    if (delta < 0 || delta > vw * 0.6) delta = 0;
+    if (Math.abs(delta - cur) < 2) return;
+    best.__baoDelta2 = delta;
+    if (delta === 0) { best.style.removeProperty('margin-left'); best.style.removeProperty('width'); return; }
+    best.style.setProperty('box-sizing', 'border-box', 'important');
+    best.style.setProperty('margin-left', delta + 'px', 'important');
+    best.style.setProperty('width', Math.max(80, Math.round(best.__baoNatW2 - delta)) + 'px', 'important');
+  }
+
   function shortenSearchBox() {
+    try { fixBarByPoint(); } catch (e) {}
     // Cách chắc chắn nhất: chừa chỗ bên trái của cả thanh trên cùng cho logo (chỉ khi logo là lớp phủ BiEmTube)
     try {
       var tb0 = document.querySelector('ytm-mobile-topbar-renderer, header.mobile-topbar-header, header');
