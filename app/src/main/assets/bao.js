@@ -1053,6 +1053,7 @@
       var r = el.getBoundingClientRect();
       if (r.width < 16 || r.height < 16 || r.top < -5 || r.top > 70 || r.right < vw * 0.7) continue;
       if (el.querySelector('input')) continue;
+      if (/giọng nói|voice|micro/i.test((el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('title') || ''))) continue; // giữ nút micro
       el.setAttribute('data-bao-hide', '1');
     }
   }

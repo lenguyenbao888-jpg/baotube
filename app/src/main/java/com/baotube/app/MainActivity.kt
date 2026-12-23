@@ -26,6 +26,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -253,6 +254,12 @@ class MainActivity : Activity(), SettingsPanel.Host {
                 exitFullscreen()
             }
 
+            // Tìm kiếm bằng giọng nói (nút micro của YouTube): xin quyền ghi âm rồi cho trang dùng micro
+            override fun onPermissionRequest(request: PermissionRequest?) {
+                if (request == null) return
+                runOnUiThread { handleWebPermission(request) }
+            }
+
             // Tránh poster xám mặc định lúc video đang tải
             override fun getDefaultVideoPoster(): Bitmap =
                 Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
@@ -404,6 +411,37 @@ class MainActivity : Activity(), SettingsPanel.Host {
             )
         } catch (e: Exception) {
             // Hệ thống không cho khởi động service lúc này (app ở nền): bỏ qua, lần phát sau sẽ thử lại.
+        }
+    }
+
+    private var pendingWebPermission: PermissionRequest? = null
+
+    private fun handleWebPermission(request: PermissionRequest) {
+        val wantsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+        if (!wantsAudio) {
+            request.deny()
+            return
+        }
+        if (Build.VERSION.SDK_INT < 23 ||
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        ) {
+            request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+        } else {
+            pendingWebPermission?.deny()
+            pendingWebPermission = request
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != 2) return
+        val req = pendingWebPermission ?: return
+        pendingWebPermission = null
+        if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            req.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+        } else {
+            req.deny()
         }
     }
 
