@@ -1050,9 +1050,12 @@
   setInterval(hideChipBar, 900);
 
   /* Tự phát nhạc khi video tải xong mà bị dừng (trừ khi chính bạn bấm dừng) */
-  var lastTouch = 0, lastTouchId = null, curAutoId = null, userPaused = {}, playTries = {};
+  var lastTouch = 0, lastTouchId = null, curAutoId = null, userPaused = {}, playTries = {}, ourTapUntil = 0;
   ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) {
-    window.addEventListener(ev, function () { lastTouch = Date.now(); lastTouchId = videoId(); }, true);
+    window.addEventListener(ev, function () {
+      if (Date.now() < ourTapUntil) return;   // cú chạm do app tự thực hiện thì không tính là bạn chạm
+      lastTouch = Date.now(); lastTouchId = videoId();
+    }, true);
   });
   // Chỉ coi là "bạn tự bấm dừng" khi video đang xem không đổi từ lúc chạm tới lúc dừng
   // (chạm sang bài khác thì video cũ tự dừng, không được tính là bạn dừng bài mới)
@@ -1095,24 +1098,65 @@
       clearTimeout(t.__h); t.__h = setTimeout(function () { t.style.display = 'none'; }, 5000);
     } catch (e) {}
   }
+  // Chạm thật (do app Android thực hiện) vào điểm giữa của một phần tử, giống ngón tay người dùng
+  function nativeTapOn(el) {
+    try {
+      if (!el || !window.BaoBridge || !window.BaoBridge.tapAt) return false;
+      var r = el.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) return false;
+      ourTapUntil = Date.now() + 700;
+      window.BaoBridge.tapAt(r.left + r.width / 2, r.top + r.height / 2);
+      return true;
+    } catch (e) { return false; }
+  }
+  function playButtonEl() {
+    var cand = document.querySelectorAll('.player-control-play-pause-icon, .ytp-large-play-button, .ytp-play-button, button[aria-label*="Phát"], button[aria-label*="Play"]');
+    for (var i = 0; i < cand.length; i++) {
+      var lbl = (cand[i].getAttribute('aria-label') || cand[i].getAttribute('title') || '');
+      var r = cand[i].getBoundingClientRect();
+      if (/Tạm dừng|Pause/i.test(lbl) || r.width < 4) continue;
+      return cand[i];
+    }
+    return null;
+  }
+  // Bắt chước đúng thao tác của bạn: chạm vào video cho hiện nút, rồi chạm vào nút ▶
+  function humanPlay(v) {
+    if (!v || !v.paused) {
+      // trình duyệt báo "đang phát" nhưng hình đứng: vẫn chạm vào video một lần để đánh thức trình phát
+      if (v && v.currentTime < 1) nativeTapOn(v);
+      return;
+    }
+    nativeTapOn(v);
+    setTimeout(function () {
+      var vv = mainVideo();
+      if (!vv || vv.currentTime >= 1 || !vv.paused) return;
+      var pb = playButtonEl();
+      if (pb) nativeTapOn(pb); else nativeTapOn(vv);
+    }, 800);
+  }
+  // Bài bị kẹt ở 0:00, không chịu chạy: thử các cách mạnh dần, rồi tải lại trang một lần
   function stuckWatch(v, id) {
     if (v.currentTime >= 1) return;
     noteId();
-    var t = Date.now() - (idStart[id] || Date.now());
+    var started = idStart[id] || Date.now();
+    if (lastTouch > started + 300) return;           // bạn đã tự chạm màn hình: để bạn điều khiển
+    if (document.querySelector('.ad-showing')) return; // đang quảng cáo: không chạm vào, tránh bấm nhầm
+    var t = Date.now() - started;
     var st = stuckStage[id] || 0;
     var mp = document.getElementById('movie_player') || document.querySelector('.html5-video-player');
-    if (t > 3000 && st < 1) {
+    if (t > 2500 && st < 1) {
       stuckStage[id] = 1;
       var ps = '?'; try { if (mp && mp.getPlayerState) ps = mp.getPlayerState(); } catch (e) {}
-      diagToast('Đang thử phát lại… ps=' + ps + ' rs=' + v.readyState + ' ns=' + v.networkState);
+      diagToast('Đang thử phát lại… ps=' + ps + ' rs=' + v.readyState + ' pa=' + (v.paused ? 1 : 0));
       clickBigPlay();
-    } else if (t > 6500 && st < 2) {
-      stuckStage[id] = 2;
-      try { if (mp && mp.seekTo) mp.seekTo(0, true); } catch (e) {}
-      ytPlay();
-      try { var q = v.play(); if (q && q.catch) q.catch(function () {}); } catch (e) {}
-    } else if (t > 10000 && st < 3) {
+    } else if (t > 5000 && st < 2) {
+      stuckStage[id] = 2; humanPlay(v);
+    } else if (t > 8000 && st < 3) {
       stuckStage[id] = 3;
+      try { if (mp && mp.seekTo) mp.seekTo(0, true); } catch (e) {}
+      ytPlay(); humanPlay(mainVideo() || v);
+    } else if (t > 12000 && st < 4) {
+      stuckStage[id] = 4;
       try {
         if (!sessionStorage.getItem('bao_rl_' + id)) {
           sessionStorage.setItem('bao_rl_' + id, '1');
@@ -1126,8 +1170,9 @@
     if (!/^\/watch/.test(location.pathname)) return;
     var v = mainVideo(), id = videoId();
     if (id !== curAutoId) { curAutoId = id; playTries[id] = 0; if (id) delete userPaused[id]; }
-    if (!v || !id || userPaused[id] || v.ended || !v.paused) return;
-    stuckWatch(v, id);
+    if (!v || !id) return;
+    if (!userPaused[id] && !v.ended) stuckWatch(v, id);   // chạy kể cả khi trình duyệt báo "đang phát" mà hình đứng
+    if (userPaused[id] || v.ended || !v.paused) return;
     var n = playTries[id] = (playTries[id] || 0) + 1;
     if (n > 150) return;
     var p;

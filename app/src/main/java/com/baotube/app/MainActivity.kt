@@ -15,6 +15,7 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.text.InputType
 import android.view.Gravity
 import android.view.MotionEvent
@@ -332,6 +333,26 @@ class MainActivity : Activity(), SettingsPanel.Host {
 
     /** Các hàm này được gọi từ trang web (luồng nền), nên chỉ đụng tới thứ an toàn đa luồng. */
     inner class Bridge {
+        /** Chạm thật vào WebView tại toạ độ (px CSS của trang), giống ngón tay người dùng. */
+        @JavascriptInterface
+        fun tapAt(x: Float, y: Float) {
+            runOnUiThread {
+                val d = resources.displayMetrics.density
+                val px = x * d
+                val py = y * d
+                val t = SystemClock.uptimeMillis()
+                val down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, px, py, 0)
+                web.dispatchTouchEvent(down)
+                down.recycle()
+                web.postDelayed({
+                    val t2 = SystemClock.uptimeMillis()
+                    val up = MotionEvent.obtain(t, t2, MotionEvent.ACTION_UP, px, py, 0)
+                    web.dispatchTouchEvent(up)
+                    up.recycle()
+                }, 70)
+            }
+        }
+
         @JavascriptInterface
         fun openSearch() {
             runOnUiThread { showSearchBar() }
