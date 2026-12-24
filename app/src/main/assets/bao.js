@@ -853,7 +853,29 @@
   function unclipBar() {
     if (clippedBar) { try { clippedBar.style.removeProperty('clip-path'); } catch (e) {} clippedBar = null; }
   }
+  // Tấm che đen nằm dưới chữ BiEmTube: phần đầu thanh tìm kiếm của YouTube không còn lòi ra dưới logo
+  function updateMask() {
+    var br = document.getElementById('bao-brand'), m = document.getElementById('bao-mask');
+    var on = br && window.getComputedStyle(br).display !== 'none' && !document.querySelector('[data-bao-logo]');
+    if (!on) { if (m) m.style.display = 'none'; return; }
+    var brr = br.getBoundingClientRect();
+    if (brr.width < 10 || brr.top > 80) { if (m) m.style.display = 'none'; return; }
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'bao-mask';
+      m.style.cssText = 'position:fixed;left:0;top:0;background:#000;pointer-events:none;z-index:2147482990';
+      document.body.appendChild(m);
+    }
+    var tb = document.querySelector('ytm-mobile-topbar-renderer, header.mobile-topbar-header, header');
+    var h = tb ? Math.round(tb.getBoundingClientRect().height) : 0;
+    if (!(h >= 40 && h <= 72)) h = 56;
+    m.style.width = Math.round(brr.right + 16) + 'px';
+    m.style.height = h + 'px';
+    m.style.display = 'block';
+  }
+
   function shortenSearchBox() {
+    try { updateMask(); } catch (e) {}
     try {
       var br = document.getElementById('bao-brand');
       var root = document.documentElement;
