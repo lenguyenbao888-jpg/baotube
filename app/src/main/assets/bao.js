@@ -854,37 +854,18 @@
     if (clippedBar) { try { clippedBar.style.removeProperty('clip-path'); } catch (e) {} clippedBar = null; }
   }
   // Tấm che đen nằm dưới chữ BiEmTube: phần đầu thanh tìm kiếm của YouTube không còn lòi ra dưới logo
+  // Thanh trên cùng của BiEmTube: một dải đen phủ kín thanh gốc của YouTube; logo, micro, kính lúp nằm trên dải này
   function updateMask() {
-    var root = document.documentElement;
-    var br = document.getElementById('bao-brand'), m = document.getElementById('bao-mask');
-    var lg = document.querySelector('[data-bao-logo]');
-    var left = -1;
-    if (!/^\/watch/.test(location.pathname) && !root.classList.contains('bao-typing') && !root.classList.contains('bao-empty')) {
-      if (br && window.getComputedStyle(br).display !== 'none' && !lg) {
-        left = 0;
-        var brr0 = br.getBoundingClientRect();
-        if (brr0.width < 10 || brr0.top > 80) left = -1;
-      } else if (lg && root.classList.contains('bao-onhome')) {
-        var lr = lg.getBoundingClientRect();
-        if (lr.width > 10 && lr.top < 80) left = Math.round(lr.right + 6);
-      }
-    }
-    var homeMode = left > 0;
-    root.classList.toggle('bao-maskhome', homeMode);
-    if (left < 0) { if (m) m.style.display = 'none'; return; }
+    var root = document.documentElement, m = document.getElementById('bao-mask');
+    var on = !/^\/watch/.test(location.pathname) && !root.classList.contains('bao-typing') && !root.classList.contains('bao-empty') && !!document.body;
+    if (!on) { if (m) m.style.display = 'none'; return; }
     if (!m) {
       m = document.createElement('div');
       m.id = 'bao-mask';
-      m.style.cssText = 'position:fixed;top:0;background:#000;pointer-events:none;z-index:2147482990';
+      m.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#000;z-index:2147482990';
       document.body.appendChild(m);
     }
-    var tb = document.querySelector('ytm-mobile-topbar-renderer, header.mobile-topbar-header, header');
-    var h = tb ? Math.round(tb.getBoundingClientRect().height) : 0;
-    if (!(h >= 40 && h <= 72)) h = 56;
-    m.style.left = left + 'px';
-    m.style.right = '0';
-    m.style.width = 'auto';
-    m.style.height = h + 'px';
+    m.style.height = '56px';
     m.style.display = 'block';
   }
 
@@ -919,6 +900,7 @@
   function shortenSearchBox() {
     try { updateMask(); } catch (e) {}
     try { updateMic(); } catch (e) {}
+    return; // dải đen đã phủ thanh gốc, không cần cắt thanh tìm kiếm nữa
     try {
       var br = document.getElementById('bao-brand');
       var root = document.documentElement;
@@ -1000,7 +982,7 @@
     var vw = window.innerWidth || 360;
     if (y < 0 || y > 62 || x > vw - 52) return false;
     var br = document.getElementById('bao-brand'), lg = document.querySelector('[data-bao-logo]');
-    var left = 0, o = [br, lg];
+    var left = 0, o = [br];
     for (var i = 0; i < o.length; i++) {
       if (!o[i]) continue;
       var cs = window.getComputedStyle(o[i]);
