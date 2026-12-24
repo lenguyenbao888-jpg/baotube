@@ -252,7 +252,8 @@ html:not(.bao-onhome):not(.bao-typing) #bao-brand {
 #bao-search svg {
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
 }
-html:not(.bao-onhome):not(.bao-typing) #bao-search {
+html:not(.bao-onhome):not(.bao-typing) #bao-search,
+html.bao-maskhome:not(.bao-typing) #bao-search {
   display: flex;
 }
 #bao-sbar {
