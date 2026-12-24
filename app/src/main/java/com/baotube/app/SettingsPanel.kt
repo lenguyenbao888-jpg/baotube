@@ -59,6 +59,7 @@ class SettingsPanel(
 
     private val pages = ArrayList<View>()
     private val tabViews = ArrayList<LinearLayout>()
+    private var savedTitle: TextView? = null
 
     private lateinit var headerAvatar: AvatarView
     private lateinit var headerName: TextView
@@ -109,7 +110,7 @@ class SettingsPanel(
         for (p in pages) content.addView(p, LayoutParams(MATCH, MATCH))
         drawer.addView(content, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
-        drawer.addView(buildTabs(), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
+        buildTabs() // chỉ để giữ chỉ số trang; thanh tab (Cài đặt / Đã lưu / Cá nhân) không hiển thị nữa
         updateSavedCount()
 
         val footer = TextView(activity).apply {
@@ -123,7 +124,7 @@ class SettingsPanel(
 
         loadProfileIntoFields()
         refreshHeader()
-        showPage(0)
+        showPage(1)
     }
 
     // ------------------------------------------------------------------ mở / đóng
@@ -317,6 +318,14 @@ class SettingsPanel(
     private fun buildSavedPage(): View {
         val col = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
 
+        savedTitle = TextView(activity).apply {
+            text = activity.getString(R.string.tab_saved)
+            setTextColor(Color.WHITE)
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        col.addView(savedTitle, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) })
+
         col.addView(
             pill(activity.getString(R.string.saved_add_current), true) { saveCurrent() },
             LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) }
@@ -385,10 +394,8 @@ class SettingsPanel(
 
     /** Ghi số video đã lưu ngay trên tab "Đã lưu". */
     fun updateSavedCount(n: Int = SavedStore.list().size) {
-        if (tabViews.size < 2) return
-        val tv = tabViews[1].getChildAt(1) as? TextView ?: return
         val base = activity.getString(R.string.tab_saved)
-        tv.text = if (n > 0) "$base ($n)" else base
+        savedTitle?.text = if (n > 0) "$base ($n)" else base
     }
 
     /** Dựng lại danh sách video đã lưu. */
