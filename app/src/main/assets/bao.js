@@ -854,10 +854,17 @@
     if (clippedBar) { try { clippedBar.style.removeProperty('clip-path'); } catch (e) {} clippedBar = null; }
   }
   // Tấm che đen nằm dưới chữ BiEmTube: phần đầu thanh tìm kiếm của YouTube không còn lòi ra dưới logo
+  var BAR_H = 46; // chiều cao dải đen trên cùng
   // Thanh trên cùng của BiEmTube: một dải đen phủ kín thanh gốc của YouTube; logo, micro, kính lúp nằm trên dải này
   function updateMask() {
     var root = document.documentElement, m = document.getElementById('bao-mask');
-    var on = !/^\/watch/.test(location.pathname) && !root.classList.contains('bao-typing') && !root.classList.contains('bao-empty') && !!document.body;
+    var on = !root.classList.contains('bao-typing') && !root.classList.contains('bao-empty') && !!document.body;
+    if (on && /^\/watch/.test(location.pathname)) {
+      // Trang xem video: chỉ che khi thanh gốc đang nằm ở trên cùng (không che lên phần video)
+      var tbw = document.querySelector('ytm-mobile-topbar-renderer, header.mobile-topbar-header, header');
+      var rw = tbw ? tbw.getBoundingClientRect() : null;
+      if (!rw || rw.bottom < 40 || rw.top > 4) on = false;
+    }
     if (!on) { if (m) m.style.display = 'none'; return; }
     if (!m) {
       m = document.createElement('div');
@@ -865,7 +872,7 @@
       m.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#000;z-index:2147482990';
       document.body.appendChild(m);
     }
-    m.style.height = '56px';
+    m.style.height = BAR_H + 'px';
     m.style.display = 'block';
   }
 
@@ -873,7 +880,7 @@
   var MIC_PATH = 'M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z';
   function updateMic() {
     var s = document.getElementById('bao-search'), m = document.getElementById('bao-mic');
-    var on = s && window.getComputedStyle(s).display !== 'none' && !/^\/watch/.test(location.pathname);
+    var on = s && window.getComputedStyle(s).display !== 'none';
     if (!on) { if (m) m.style.display = 'none'; return; }
     if (!m) {
       m = document.createElement('button');
@@ -892,7 +899,7 @@
     }
     var sr = s.getBoundingClientRect(), vw = window.innerWidth || 360;
     if (sr.width < 10) { m.style.display = 'none'; return; }
-    m.style.top = Math.round(sr.top + (sr.height - 38) / 2) + 'px';
+    m.style.top = Math.round((BAR_H - 38) / 2) + 'px';
     m.style.right = Math.round(vw - sr.left + 14) + 'px';
     m.style.display = 'flex';
   }
@@ -1085,10 +1092,11 @@
     var tb = document.querySelector('ytm-mobile-topbar-renderer, header.mobile-topbar-header, header');
     var h = tb ? Math.round(tb.getBoundingClientRect().height) : 0;
     if (!(h >= 40 && h <= 72)) h = 56;
+    var hOv = BAR_H;
     var b1 = document.getElementById('bao-brand');
-    if (b1) b1.style.top = Math.max(0, Math.round((h - (b1.offsetHeight || 34)) / 2)) + 'px';
+    if (b1) b1.style.top = Math.max(0, Math.round((hOv - (b1.offsetHeight || 34)) / 2)) + 'px';
     var b2 = document.getElementById('bao-search');
-    if (b2) b2.style.top = Math.max(0, Math.round((h - 38) / 2)) + 'px';
+    if (b2) b2.style.top = Math.max(0, Math.round((hOv - 38) / 2)) + 'px';
     // Phần tử gốc của trang (logo ở trang chủ, nút tìm kiếm gốc): đo rồi dịch lên/xuống cho đúng giữa thanh đen
     var tr = tb ? tb.getBoundingClientRect() : null;
     var cy = (tr && tr.height >= 40 && tr.height <= 72) ? tr.top + tr.height / 2 : 28;
