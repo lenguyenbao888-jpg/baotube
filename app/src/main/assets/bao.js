@@ -883,7 +883,7 @@
       if (!best) { unclipBar(); return; }
       if (clippedBar && clippedBar !== best) unclipBar();
       var rb = best.getBoundingClientRect();
-      var cut = Math.round(brr.right + 8 - rb.left);
+      var cut = Math.round(brr.right + 22 - rb.left);
       if (cut <= 0 || cut > rb.width * 0.7) { unclipBar(); return; }
       best.style.setProperty('clip-path', 'inset(0 0 0 ' + cut + 'px)', 'important');
       clippedBar = best;
@@ -914,13 +914,81 @@
     if (!el) return;
     var lb = (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('title') || '');
     if (!/giọng nói|voice search|search with your voice/i.test(lb)) return;
-    clearTimeout(micTimer);
-    micTimer = setTimeout(function () {
+    clearInterval(micTimer);
+    var started = Date.now();
+    // Theo dõi 3,5 giây: nếu micro của YouTube từng chuyển sang "Đang nghe" thì thôi, không mở micro điện thoại
+    micTimer = setInterval(function () {
       var txt = (document.body && document.body.innerText) || '';
-      if (/Đang nghe|Listening|Nói bây giờ|Speak now/i.test(txt)) return; // micro của YouTube đang hoạt động
-      try { if (window.BaoBridge && window.BaoBridge.voiceSearch) window.BaoBridge.voiceSearch(); } catch (x) {}
-    }, 3500);
+      if (/Đang nghe|Listening|Nói bây giờ|Speak now/i.test(txt)) { clearInterval(micTimer); return; }
+      if (Date.now() - started > 3500) {
+        clearInterval(micTimer);
+        try { if (window.BaoBridge && window.BaoBridge.voiceSearch) window.BaoBridge.voiceSearch(); } catch (x) {}
+      }
+    }, 250);
   }, true);
+
+  /* Chạm vào thanh tìm kiếm ở trên cùng (phần nằm giữa logo và nút micro): mở thanh tìm kiếm của BiEmTube.
+     Không phụ thuộc vào cấu trúc trang YouTube nên luôn bấm được. */
+  var tapStart = null, swallowUntil = 0;
+  function inSearchZone(x, y) {
+    if (/^\/watch/.test(location.pathname)) return false;
+    var vw = window.innerWidth || 360;
+    if (y < 0 || y > 62 || x > vw - 52) return false;
+    var br = document.getElementById('bao-brand'), lg = document.querySelector('[data-bao-logo]');
+    var left = 0, o = [br, lg];
+    for (var i = 0; i < o.length; i++) {
+      if (!o[i]) continue;
+      var cs = window.getComputedStyle(o[i]);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      var r = o[i].getBoundingClientRect();
+      if (r.width > 10 && r.top < 70 && r.right > left) left = r.right;
+    }
+    return x > left + 6;
+  }
+  function tapOk(t) {
+    return !(t && t.closest && t.closest('#bao-brand, #bao-search, #bao-sbar, #bao-shrink, #bao-toast, .bao-bm, [data-bao-voice]'));
+  }
+  window.addEventListener('touchstart', function (e) {
+    var t = e.touches && e.touches[0];
+    tapStart = t ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+  }, true);
+  window.addEventListener('touchend', function (e) {
+    var s = tapStart; tapStart = null;
+    var t = e.changedTouches && e.changedTouches[0];
+    if (!s || !t || Date.now() - s.at > 600) return;
+    if (Math.abs(t.clientX - s.x) > 10 || Math.abs(t.clientY - s.y) > 10) return;
+    if (!tapOk(e.target) || !inSearchZone(t.clientX, t.clientY)) return;
+    var ae = document.activeElement;
+    if (ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName)) return; // đang gõ trong ô tìm kiếm của trang
+    if (!(window.BaoBridge && window.BaoBridge.openSearch)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    swallowUntil = Date.now() + 700;
+    try { window.BaoBridge.openSearch(); } catch (x) {}
+  }, true);
+  window.addEventListener('click', function (e) {
+    if (Date.now() < swallowUntil && tapOk(e.target) && inSearchZone(e.clientX, e.clientY)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+
+  /* Chỉ cho vào toàn màn hình khi chính bạn bấm nút toàn màn hình (không tự phóng to khi mở bài hát) */
+  var lastFsTap = 0;
+  function noteFsTap(e) {
+    var t = e.target;
+    if (t && t.closest && t.closest('[aria-label*="oàn màn hình"], [aria-label*="ull screen"], [aria-label*="ullscreen"], .fullscreen-icon, .ytp-fullscreen-button')) lastFsTap = Date.now();
+  }
+  window.addEventListener('touchstart', noteFsTap, true);
+  window.addEventListener('click', noteFsTap, true);
+  ['requestFullscreen', 'webkitRequestFullscreen', 'webkitRequestFullScreen'].forEach(function (n) {
+    var orig = Element.prototype[n];
+    if (!orig) return;
+    Element.prototype[n] = function () {
+      if (Date.now() - lastFsTap > 1500) {
+        return n === 'requestFullscreen' ? Promise.reject(new TypeError('blocked')) : undefined;
+      }
+      return orig.apply(this, arguments);
+    };
+  });
+  var wfs = window.HTMLVideoElement && HTMLVideoElement.prototype.webkitEnterFullscreen;
+  if (wfs) HTMLVideoElement.prototype.webkitEnterFullscreen = function () { if (Date.now() - lastFsTap > 1500) return; return wfs.apply(this, arguments); };
 
   /* Nút "Thu nhỏ": hiện khi xem video mà màn hình đang nằm ngang; bấm để về chiều dọc */
   function landscapeBtn() {
