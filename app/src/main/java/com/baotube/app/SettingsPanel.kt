@@ -178,7 +178,20 @@ class SettingsPanel(
             gravity = Gravity.CENTER_VERTICAL
         }
         headerAvatar = AvatarView(activity)
-        row.addView(headerAvatar, LinearLayout.LayoutParams(dp(40), dp(40)))
+        headerAvatar.visibility = View.GONE // thay bằng logo BiEmTube
+        row.addView(headerAvatar, LinearLayout.LayoutParams(dp(1), dp(1)))
+
+        val logo = ImageView(activity).apply {
+            setImageResource(R.drawable.ic_biem_icon)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            clipToOutline = true
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(12).toFloat())
+                }
+            }
+        }
+        row.addView(logo, LinearLayout.LayoutParams(dp(48), dp(48)))
 
         val col = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         val s = SpannableString("BiEmTube")
