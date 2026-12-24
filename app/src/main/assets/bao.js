@@ -856,7 +856,7 @@
   // Tấm che đen nằm dưới chữ BiEmTube: phần đầu thanh tìm kiếm của YouTube không còn lòi ra dưới logo
   function updateMask() {
     var br = document.getElementById('bao-brand'), m = document.getElementById('bao-mask');
-    var on = br && window.getComputedStyle(br).display !== 'none' && !document.querySelector('[data-bao-logo]');
+    var on = br && window.getComputedStyle(br).display !== 'none' && !document.querySelector('[data-bao-logo]') && !/^\/watch/.test(location.pathname);
     if (!on) { if (m) m.style.display = 'none'; return; }
     var brr = br.getBoundingClientRect();
     if (brr.width < 10 || brr.top > 80) { if (m) m.style.display = 'none'; return; }
@@ -869,7 +869,7 @@
     var tb = document.querySelector('ytm-mobile-topbar-renderer, header.mobile-topbar-header, header');
     var h = tb ? Math.round(tb.getBoundingClientRect().height) : 0;
     if (!(h >= 40 && h <= 72)) h = 56;
-    m.style.width = Math.round(brr.right + 16 + 0.15 * (window.innerWidth || 360)) + 'px'; // che thêm ~15% để thanh tìm kiếm ngắn lại
+    m.style.width = '100%'; // che đen cả thanh trên cùng; thay bằng nút kính lúp + micro của BiEmTube
     m.style.height = h + 'px';
     m.style.display = 'block';
   }
