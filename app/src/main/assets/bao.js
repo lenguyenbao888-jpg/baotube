@@ -869,13 +869,42 @@
     var tb = document.querySelector('ytm-mobile-topbar-renderer, header.mobile-topbar-header, header');
     var h = tb ? Math.round(tb.getBoundingClientRect().height) : 0;
     if (!(h >= 40 && h <= 72)) h = 56;
-    m.style.width = Math.round(brr.right + 16) + 'px';
+    m.style.width = Math.round(brr.right + 16 + 0.15 * (window.innerWidth || 360)) + 'px'; // che thêm ~15% để thanh tìm kiếm ngắn lại
     m.style.height = h + 'px';
     m.style.display = 'block';
   }
 
+  // Nút micro riêng nằm cạnh kính lúp (khi trang không có sẵn thanh tìm kiếm)
+  var MIC_PATH = 'M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z';
+  function updateMic() {
+    var s = document.getElementById('bao-search'), m = document.getElementById('bao-mic');
+    var on = s && window.getComputedStyle(s).display !== 'none' && !/^\/watch/.test(location.pathname);
+    if (!on) { if (m) m.style.display = 'none'; return; }
+    if (!m) {
+      m = document.createElement('button');
+      m.id = 'bao-mic'; m.type = 'button';
+      m.setAttribute('aria-label', 'Micro BiEmTube');
+      m.style.cssText = 'position:fixed;width:38px;height:38px;padding:0;border:0;background:transparent;color:#fff;z-index:2147483000;align-items:center;justify-content:center';
+      m.appendChild(svgIcon(MIC_PATH, 22, 'currentColor'));
+      m.firstChild.style.filter = 'drop-shadow(0 1px 2px rgba(0,0,0,.9))';
+      m.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var nat = document.querySelector('[aria-label*="giọng nói" i], [aria-label*="voice search" i]');
+        if (nat && !nat.closest('#bao-mic')) { try { nat.click(); return; } catch (x) {} }
+        try { if (window.BaoBridge && window.BaoBridge.voiceSearch) window.BaoBridge.voiceSearch(); } catch (x) {}
+      });
+      document.body.appendChild(m);
+    }
+    var sr = s.getBoundingClientRect(), vw = window.innerWidth || 360;
+    if (sr.width < 10) { m.style.display = 'none'; return; }
+    m.style.top = Math.round(sr.top + (sr.height - 38) / 2) + 'px';
+    m.style.right = Math.round(vw - sr.left + 2) + 'px';
+    m.style.display = 'flex';
+  }
+
   function shortenSearchBox() {
     try { updateMask(); } catch (e) {}
+    try { updateMic(); } catch (e) {}
     try {
       var br = document.getElementById('bao-brand');
       var root = document.documentElement;
@@ -968,7 +997,7 @@
     return x > left + 6;
   }
   function tapOk(t) {
-    return !(t && t.closest && t.closest('#bao-brand, #bao-search, #bao-sbar, #bao-shrink, #bao-toast, .bao-bm, [data-bao-voice]'));
+    return !(t && t.closest && t.closest('#bao-brand, #bao-search, #bao-mic, #bao-sbar, #bao-shrink, #bao-toast, .bao-bm, [data-bao-voice]'));
   }
   window.addEventListener('touchstart', function (e) {
     var t = e.touches && e.touches[0];
