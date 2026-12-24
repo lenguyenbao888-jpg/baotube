@@ -548,7 +548,7 @@ class MainActivity : Activity(), SettingsPanel.Host {
         ow.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            mediaPlaybackRequiresUserGesture = true
+            mediaPlaybackRequiresUserGesture = false
             setSupportZoom(false)
             builtInZoomControls = false
             displayZoomControls = false
@@ -757,7 +757,7 @@ class MainActivity : Activity(), SettingsPanel.Host {
     private fun buildFab() {
         val size = dp(44)
         fab = ImageView(this).apply {
-            setImageResource(R.drawable.ic_gear)
+            setImageResource(R.drawable.ic_bookmark)
             setColorFilter(Color.WHITE)
             val pad = dp(10)
             setPadding(pad, pad, pad, pad)
@@ -851,7 +851,13 @@ class MainActivity : Activity(), SettingsPanel.Host {
             panel = it
             root.addView(it, FrameLayout.LayoutParams(MATCH, MATCH))
         }
-        p.show()
+        // Bấm nút tròn lần 1: hiện menu; bấm lần 2: đóng lại như bình thường
+        if (p.isOpen) {
+            p.hide()
+        } else {
+            p.show()
+        }
+        fab.bringToFront() // nút luôn nằm trên bảng để bấm lần 2 được
     }
 
     // ------------------------------------------------- SettingsPanel.Host

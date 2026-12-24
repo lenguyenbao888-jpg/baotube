@@ -150,7 +150,16 @@
       } catch (e) {}
     } else if (v.__baoAd) {
       v.__baoAd = false;
-      try { v.muted = !!v.__baoMuted; v.playbackRate = 1; } catch (e) {}
+      // Hết quảng cáo: luôn bật tiếng lại (không khôi phục trạng thái "tắt tiếng" đã lưu, vì có thể là do chính quảng cáo)
+      try { v.muted = false; v.playbackRate = 1; } catch (e) {}
+    } else if (!adShowing && v.muted && /^\/watch/.test(location.pathname)) {
+      // Trình duyệt di động của YouTube không có nút tắt tiếng: nếu video bài hát đang bị tắt tiếng thì bật lại
+      try {
+        var mpl = document.getElementById('movie_player');
+        if (mpl && mpl.unMute) mpl.unMute();
+        v.muted = false;
+        if (v.volume === 0) v.volume = 1;
+      } catch (e) {}
     }
   }
   setInterval(adTick, 400);
@@ -317,7 +326,17 @@
       '[class*="headline"], [class*="title"]');
     var c = el.querySelector('.YtmBadgeAndBylineRendererItemByline, .media-item-byline, ' +
       '.compact-media-item-byline, ytm-badge-and-byline-renderer, [class*="byline"], [class*="channel"]');
-    var title = txt(t) || (a.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim() || txt(a);
+    // Tiêu đề: bỏ qua các ô chỉ có thời lượng (ví dụ "40:26") hoặc chữ ngắn
+    function okTitle(s) { s = (s || '').replace(/\s+/g, ' ').trim(); return s.length > 4 && !/^[\d:.\s]+$/.test(s) && !/^(đang phát|now playing|trực tiếp|live|mới)$/i.test(s) ? s : ''; }
+    var title = okTitle(txt(t));
+    if (!title) {
+      var cands = el.querySelectorAll('.media-item-headline, .compact-media-item-headline, h3, h4, [role="heading"], [class*="headline"], [class*="title"], a[aria-label], a[title], img[alt]');
+      for (var ci = 0; ci < cands.length && !title; ci++) {
+        var cn = cands[ci];
+        title = okTitle(txt(cn)) || okTitle(cn.getAttribute('aria-label')) || okTitle(cn.getAttribute('title')) || okTitle(cn.getAttribute('alt'));
+      }
+    }
+    if (!title) title = okTitle(a.getAttribute('aria-label')) || okTitle(txt(a));
     return { id: id, title: title, channel: txt(c) };
   }
 
@@ -1454,19 +1473,22 @@
     if (v.currentTime >= 1) return;
     noteId();
     var started = idStart[id] || Date.now();
-    if (lastTouch > started + 300) return;           // bạn đã tự chạm màn hình: để bạn điều khiển
+    // bạn vừa tự chạm màn hình (trong 2,5 giây gần đây): để bạn điều khiển
+    if (lastTouch > started + 300 && Date.now() - lastTouch < 2500) return;
     if (document.querySelector('.ad-showing')) return; // đang quảng cáo: không chạm vào, tránh bấm nhầm
     var t = Date.now() - started;
     var st = stuckStage[id] || 0;
     var mp = document.getElementById('movie_player') || document.querySelector('.html5-video-player');
-    if (t > 2500 && st < 1) {
+    // Trường hợp "đứng im ở 0:00 và đang tạm dừng" (đã có dữ liệu, chỉ chưa chịu phát): xử lý sớm hơn
+    var pausedReady = v.paused && v.readyState >= 2;
+    var T1 = pausedReady ? 900 : 2500, T2 = pausedReady ? 1700 : 5000, T3 = pausedReady ? 4500 : 8000;
+    if (t > T1 && st < 1) {
       stuckStage[id] = 1;
-      var ps = '?'; try { if (mp && mp.getPlayerState) ps = mp.getPlayerState(); } catch (e) {}
-      diagToast('Đang thử phát lại… ps=' + ps + ' rs=' + v.readyState + ' pa=' + (v.paused ? 1 : 0));
+      ytPlay();
       clickBigPlay();
-    } else if (t > 5000 && st < 2) {
+    } else if (t > T2 && st < 2) {
       stuckStage[id] = 2; humanPlay(v);
-    } else if (t > 8000 && st < 3) {
+    } else if (t > T3 && st < 3) {
       stuckStage[id] = 3;
       try { if (mp && mp.seekTo) mp.seekTo(0, true); } catch (e) {}
       ytPlay(); humanPlay(mainVideo() || v);
@@ -1475,7 +1497,6 @@
       try {
         if (!sessionStorage.getItem('bao_rl_' + id)) {
           sessionStorage.setItem('bao_rl_' + id, '1');
-          diagToast('Tải lại video…');
           setTimeout(function () { location.reload(); }, 400);
         }
       } catch (e) {}
@@ -1484,7 +1505,7 @@
   function autoPlay() {
     if (!/^\/watch/.test(location.pathname)) return;
     var v = mainVideo(), id = videoId();
-    if (id !== curAutoId) { curAutoId = id; playTries[id] = 0; if (id) delete userPaused[id]; }
+    if (id !== curAutoId) { curAutoId = id; playTries[id] = 0; if (id) { delete userPaused[id]; delete stuckStage[id]; } }
     if (!v || !id) return;
     if (!userPaused[id] && !v.ended) stuckWatch(v, id);   // chạy kể cả khi trình duyệt báo "đang phát" mà hình đứng
     if (userPaused[id] || v.ended || !v.paused) return;
