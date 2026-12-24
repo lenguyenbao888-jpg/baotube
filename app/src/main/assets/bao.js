@@ -1469,6 +1469,18 @@
     }, 800);
   }
   // Bài bị kẹt ở 0:00, không chịu chạy: thử các cách mạnh dần, rồi tải lại trang một lần
+  var repeatTap = {};
+  // Phát tạm ở chế độ tắt tiếng (trình duyệt luôn cho phép), rồi bật tiếng lại ngay khi đã chạy
+  function mutedKick(v) {
+    try {
+      if (!v || !v.paused) return;
+      v.muted = true;
+      var q = v.play(); if (q && q.catch) q.catch(function () {});
+      var un = function () { try { v.muted = false; } catch (e) {} v.removeEventListener('playing', un); };
+      v.addEventListener('playing', un);
+      setTimeout(un, 3000);
+    } catch (e) {}
+  }
   function stuckWatch(v, id) {
     if (v.currentTime >= 1) return;
     noteId();
@@ -1482,9 +1494,20 @@
     // Trường hợp "đứng im ở 0:00 và đang tạm dừng" (đã có dữ liệu, chỉ chưa chịu phát): xử lý sớm hơn
     var pausedReady = v.paused && v.readyState >= 2;
     var T1 = pausedReady ? 900 : 2500, T2 = pausedReady ? 1700 : 5000, T3 = pausedReady ? 4500 : 8000;
+    // Bài đang tạm dừng ở 0:00 và đã có dữ liệu: cứ vài giây lại bấm nút ▶ thật (không bỏ cuộc sau vài lần)
+    if (st >= 1 && v.paused && v.readyState >= 2 && t > 1000) {
+      var rep = (repeatTap[id] = repeatTap[id] || { n: 0, last: 0 });
+      if (rep.n < 60 && Date.now() - rep.last > 1000) {
+        rep.n++; rep.last = Date.now();
+        ytPlay();
+        var pb2 = playButtonEl();
+        if (pb2) nativeTapOn(pb2); else nativeTapOn(v);
+      }
+    }
     if (t > T1 && st < 1) {
       stuckStage[id] = 1;
       ytPlay();
+      mutedKick(v);
       clickBigPlay();
     } else if (t > T2 && st < 2) {
       stuckStage[id] = 2; humanPlay(v);
@@ -1505,7 +1528,7 @@
   function autoPlay() {
     if (!/^\/watch/.test(location.pathname)) return;
     var v = mainVideo(), id = videoId();
-    if (id !== curAutoId) { curAutoId = id; playTries[id] = 0; if (id) { delete userPaused[id]; delete stuckStage[id]; } }
+    if (id !== curAutoId) { curAutoId = id; playTries[id] = 0; if (id) { delete userPaused[id]; delete stuckStage[id]; delete repeatTap[id]; } }
     if (!v || !id) return;
     if (!userPaused[id] && !v.ended) stuckWatch(v, id);   // chạy kể cả khi trình duyệt báo "đang phát" mà hình đứng
     if (userPaused[id] || v.ended || !v.paused) return;
