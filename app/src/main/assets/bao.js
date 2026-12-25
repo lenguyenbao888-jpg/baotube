@@ -1469,7 +1469,20 @@
     }, 800);
   }
   // Bài bị kẹt ở 0:00, không chịu chạy: thử các cách mạnh dần, rồi tải lại trang một lần
-  var repeatTap = {};
+  var repeatTap = {}, stuckInfoAt = {};
+  function showStuckInfo(msg) {
+    try {
+      var t = document.getElementById('bao-stuck');
+      if (!t) {
+        t = document.createElement('div'); t.id = 'bao-stuck';
+        t.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:2147483002;' +
+          'background:rgba(0,0,0,.8);color:#fff;font:11px/1.3 monospace;padding:5px 10px;border-radius:12px;max-width:94%;text-align:center;pointer-events:none';
+        (document.body || document.documentElement).appendChild(t);
+      }
+      t.textContent = msg; t.style.display = 'block';
+      clearTimeout(t.__h); t.__h = setTimeout(function () { t.style.display = 'none'; }, 3500);
+    } catch (e) {}
+  }
   // Phát tạm ở chế độ tắt tiếng (trình duyệt luôn cho phép), rồi bật tiếng lại ngay khi đã chạy
   function mutedKick(v) {
     try {
@@ -1494,6 +1507,14 @@
     // Trường hợp "đứng im ở 0:00 và đang tạm dừng" (đã có dữ liệu, chỉ chưa chịu phát): xử lý sớm hơn
     var pausedReady = v.paused && v.readyState >= 2;
     var T1 = pausedReady ? 900 : 2500, T2 = pausedReady ? 1700 : 5000, T3 = pausedReady ? 4500 : 8000;
+    if (t > 4000 && Date.now() - (stuckInfoAt[id] || 0) > 3000) {
+      stuckInfoAt[id] = Date.now();
+      var ps0 = '?'; try { if (mp && mp.getPlayerState) ps0 = mp.getPlayerState(); } catch (e) {}
+      var rp = repeatTap[id] || { n: 0 };
+      showStuckInfo('ps=' + ps0 + ' rs=' + v.readyState + ' ns=' + v.networkState + ' er=' + (v.error ? v.error.code : 0) +
+        ' pa=' + (v.paused ? 1 : 0) + ' up=' + (userPaused[id] ? 1 : 0) + ' st=' + st + ' tap=' + rp.n +
+        ' ad=' + (document.querySelector('.ad-showing') ? 1 : 0) + ' src=' + (v.currentSrc ? 1 : 0));
+    }
     // Bài đang tạm dừng ở 0:00 và đã có dữ liệu: cứ vài giây lại bấm nút ▶ thật (không bỏ cuộc sau vài lần)
     if (st >= 1 && v.paused && t > 1000) {
       var rep = (repeatTap[id] = repeatTap[id] || { n: 0, last: 0 });
@@ -1599,7 +1620,7 @@
       if (p && p.catch) p.catch(function () {});
     } else if (c === 'pause') {
       var vid = videoId();
-      if (vid) userPaused[vid] = true;
+      if (vid && v.currentTime > 2) userPaused[vid] = true;
       v.pause();
     } else if (typeof c === 'string' && c.indexOf('seek:') === 0) {
       var t = parseFloat(c.slice(5));
