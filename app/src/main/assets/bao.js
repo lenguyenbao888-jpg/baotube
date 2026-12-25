@@ -1471,6 +1471,7 @@
   // Bài bị kẹt ở 0:00, không chịu chạy: thử các cách mạnh dần, rồi tải lại trang một lần
   var repeatTap = {}, stuckInfoAt = {};
   function showStuckInfo(msg) {
+    return; // đã chẩn đoán xong: không hiện nữa
     try {
       var t = document.getElementById('bao-stuck');
       if (!t) {
@@ -1506,7 +1507,10 @@
     var mp = document.getElementById('movie_player') || document.querySelector('.html5-video-player');
     // Trường hợp "đứng im ở 0:00 và đang tạm dừng" (đã có dữ liệu, chỉ chưa chịu phát): xử lý sớm hơn
     var pausedReady = v.paused && v.readyState >= 2;
+    // Đang tải dữ liệu (không tạm dừng, chưa có hình): chỉ là chờ mạng, đừng chạm vào video kẻo bị dừng/giật
+    var loadingWait = !v.paused && v.readyState < 2;
     var T1 = pausedReady ? 900 : 2500, T2 = pausedReady ? 1700 : 5000, T3 = pausedReady ? 4500 : 8000;
+    if (loadingWait) { T1 = 99000; T2 = 99000; T3 = 99000; }
     if (t > 4000 && Date.now() - (stuckInfoAt[id] || 0) > 3000) {
       stuckInfoAt[id] = Date.now();
       var ps0 = '?'; try { if (mp && mp.getPlayerState) ps0 = mp.getPlayerState(); } catch (e) {}
@@ -1536,12 +1540,12 @@
       stuckStage[id] = 3;
       try { if (mp && mp.seekTo) mp.seekTo(0, true); } catch (e) {}
       ytPlay(); humanPlay(mainVideo() || v);
-    } else if (t > 7000 && st < 4) {
+    } else if (t > (loadingWait ? 12000 : 7000) && st < 4) {
       // Vẫn đứng im: nạp lại video trong trình phát (giống bạn chọn lại bài)
       stuckStage[id] = 4;
       try { if (mp && mp.loadVideoById) mp.loadVideoById(id, 0); } catch (e) {}
       setTimeout(function () { ytPlay(); humanPlay(mainVideo() || v); }, 1500);
-    } else if (t > 14000 && st < 5) {
+    } else if (t > (loadingWait ? 22000 : 14000) && st < 5) {
       // Vẫn không được: tải lại trang, tối đa 2 lần cho mỗi bài
       stuckStage[id] = 5;
       try {
