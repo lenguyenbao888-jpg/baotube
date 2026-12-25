@@ -336,6 +336,7 @@ class SettingsPanel(
             setTextColor(Color.WHITE)
             textSize = 17f
             typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.END
         }
         col.addView(savedTitle, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) })
 
@@ -408,7 +409,16 @@ class SettingsPanel(
     /** Ghi số video đã lưu ngay trên tab "Đã lưu". */
     fun updateSavedCount(n: Int = SavedStore.list().size) {
         val base = activity.getString(R.string.tab_saved)
-        savedTitle?.text = if (n > 0) "$base ($n)" else base
+        if (n > 0) {
+            val num = n.toString()
+            val full = "$base ($num)"
+            val sp = SpannableString(full)
+            val start = full.length - 1 - num.length
+            sp.setSpan(ForegroundColorSpan(Color.parseColor("#FF6D00")), start, start + num.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            savedTitle?.text = sp
+        } else {
+            savedTitle?.text = base
+        }
     }
 
     /** Dựng lại danh sách video đã lưu. */
