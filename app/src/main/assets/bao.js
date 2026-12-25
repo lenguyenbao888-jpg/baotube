@@ -1487,7 +1487,7 @@
     var started = idStart[id] || Date.now();
     // bạn vừa tự chạm màn hình (trong 2,5 giây gần đây): để bạn điều khiển
     if (lastTouch > started + 300 && Date.now() - lastTouch < 2500) return;
-    if (document.querySelector('.ad-showing')) return; // đang quảng cáo: không chạm vào, tránh bấm nhầm
+    if (document.querySelector('.ad-showing') && document.querySelector(AD_UI)) return; // đang quảng cáo thật: không chạm vào
     var t = Date.now() - started;
     var st = stuckStage[id] || 0;
     var mp = document.getElementById('movie_player') || document.querySelector('.html5-video-player');
@@ -1495,7 +1495,7 @@
     var pausedReady = v.paused && v.readyState >= 2;
     var T1 = pausedReady ? 900 : 2500, T2 = pausedReady ? 1700 : 5000, T3 = pausedReady ? 4500 : 8000;
     // Bài đang tạm dừng ở 0:00 và đã có dữ liệu: cứ vài giây lại bấm nút ▶ thật (không bỏ cuộc sau vài lần)
-    if (st >= 1 && v.paused && v.readyState >= 2 && t > 1000) {
+    if (st >= 1 && v.paused && t > 1000) {
       var rep = (repeatTap[id] = repeatTap[id] || { n: 0, last: 0 });
       if (rep.n < 60 && Date.now() - rep.last > 1000) {
         rep.n++; rep.last = Date.now();
@@ -1515,11 +1515,18 @@
       stuckStage[id] = 3;
       try { if (mp && mp.seekTo) mp.seekTo(0, true); } catch (e) {}
       ytPlay(); humanPlay(mainVideo() || v);
-    } else if (t > 12000 && st < 4) {
+    } else if (t > 7000 && st < 4) {
+      // Vẫn đứng im: nạp lại video trong trình phát (giống bạn chọn lại bài)
       stuckStage[id] = 4;
+      try { if (mp && mp.loadVideoById) mp.loadVideoById(id, 0); } catch (e) {}
+      setTimeout(function () { ytPlay(); humanPlay(mainVideo() || v); }, 1500);
+    } else if (t > 14000 && st < 5) {
+      // Vẫn không được: tải lại trang, tối đa 2 lần cho mỗi bài
+      stuckStage[id] = 5;
       try {
-        if (!sessionStorage.getItem('bao_rl_' + id)) {
-          sessionStorage.setItem('bao_rl_' + id, '1');
+        var rk = 'bao_rl_' + id, rn = parseInt(sessionStorage.getItem(rk) || '0', 10);
+        if (rn < 2) {
+          sessionStorage.setItem(rk, String(rn + 1));
           setTimeout(function () { location.reload(); }, 400);
         }
       } catch (e) {}
