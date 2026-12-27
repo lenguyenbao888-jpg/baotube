@@ -97,15 +97,123 @@ class MainActivity : Activity(), SettingsPanel.Host {
 
         Media.handler = { cmd -> runCommand(cmd) }
 
-        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) {
-            loadFromIntent(intent)
+        if (Gate.unlocked(this)) {
+            if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) {
+                loadFromIntent(intent)
+            }
+        } else {
+            showLock()
         }
+    }
+
+    // ------------------------------------------------ Màn hình nhập mã (lần đầu mở app)
+
+    private var lockView: View? = null
+
+    private fun showLock() {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setBackgroundColor(Color.BLACK)
+            isClickable = true
+            isFocusable = true
+            setPadding(dp(28), dp(90), dp(28), dp(28))
+        }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.ic_biem_icon)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            clipToOutline = true
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(22).toFloat())
+                }
+            }
+        }
+        box.addView(logo, LinearLayout.LayoutParams(dp(96), dp(96)))
+
+        val name = android.text.SpannableString("BiEmTube").apply {
+            setSpan(android.text.style.ForegroundColorSpan(Color.WHITE), 0, 4, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(android.text.style.ForegroundColorSpan(Color.parseColor("#0C9448")), 4, 8, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        box.addView(TextView(this).apply {
+            text = name; textSize = 26f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(14) })
+
+        box.addView(TextView(this).apply {
+            text = "Nhập mã để sử dụng ứng dụng"
+            setTextColor(Color.parseColor("#CCFFFFFF")); textSize = 15f
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(8); bottomMargin = dp(22) })
+
+        val input = EditText(this).apply {
+            hint = "Mã"
+            setHintTextColor(Color.parseColor("#88FFFFFF"))
+            setTextColor(Color.WHITE)
+            textSize = 18f
+            gravity = Gravity.CENTER
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(Color.parseColor("#22FFFFFF"))
+            }
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        box.addView(input, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        val err = TextView(this).apply {
+            setTextColor(Color.parseColor("#FF8A65")); textSize = 13f
+            gravity = Gravity.CENTER
+        }
+        box.addView(err, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
+
+        val btn = TextView(this).apply {
+            text = "Vào"
+            setTextColor(Color.WHITE); textSize = 16f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                cornerRadius = dp(24).toFloat()
+                setColor(Color.parseColor("#0C9448"))
+            }
+            setPadding(dp(16), dp(13), dp(16), dp(13))
+        }
+        box.addView(btn, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(14) })
+
+        fun submit() {
+            val wait = Gate.lockedSeconds(this)
+            if (wait > 0) {
+                err.text = "Nhập sai nhiều lần. Thử lại sau ${(wait + 59) / 60} phút."
+                return
+            }
+            if (Gate.tryCode(this, input.text.toString())) {
+                imm().hideSoftInputFromWindow(input.windowToken, 0)
+                root.removeView(box)
+                lockView = null
+                fab.visibility = View.VISIBLE
+                loadFromIntent(intent)
+            } else {
+                input.text.clear()
+                val w2 = Gate.lockedSeconds(this)
+                err.text = if (w2 > 0) "Nhập sai nhiều lần. Thử lại sau ${(w2 + 59) / 60} phút." else "Mã không đúng, thử lại."
+            }
+        }
+        btn.setOnClickListener { submit() }
+        input.setOnEditorActionListener { _, id, _ ->
+            if (id == EditorInfo.IME_ACTION_DONE) { submit(); true } else false
+        }
+
+        fab.visibility = View.GONE
+        lockView = box
+        root.addView(box, FrameLayout.LayoutParams(MATCH, MATCH))
+        input.post { input.requestFocus(); imm().showSoftInput(input, InputMethodManager.SHOW_IMPLICIT) }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.data != null) loadFromIntent(intent)
+        if (intent.data != null && Gate.unlocked(this)) loadFromIntent(intent)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -145,6 +253,7 @@ class MainActivity : Activity(), SettingsPanel.Host {
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         when {
+            lockView != null -> finish()
             searchBar?.visibility == View.VISIBLE -> hideSearchBar()
             overlayBox?.visibility == View.VISIBLE -> {
                 if (overlayWeb?.canGoBack() == true) overlayWeb?.goBack() else closeOverlay()
