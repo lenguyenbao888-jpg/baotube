@@ -226,14 +226,30 @@ class MainActivity : Activity(), SettingsPanel.Host {
         if (hasFocus) applySystemBars()
     }
 
+    // Hai vệt sáng chạy quanh nút nổi khi ngăn kéo đóng; khi ngăn kéo mở thì chuyển sang logo trong ngăn kéo
+    private var fabGlow: OrbitDrawable? = null
+    private val glowTicker = object : Runnable {
+        override fun run() {
+            val g = fabGlow ?: return
+            val open = panel?.isOpen == true
+            g.active = !open
+            if (!open && fab.visibility == View.VISIBLE) fab.invalidate()
+            else if (open) fab.invalidate()   // vẽ lần cuối để xóa vệt
+            fab.postDelayed(this, 33)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         web.onResume()
         web.resumeTimers()
+        fab.removeCallbacks(glowTicker)
+        fab.post(glowTicker)
     }
 
     override fun onPause() {
         super.onPause()
+        fab.removeCallbacks(glowTicker)
         // Phát nền bật: không tạm dừng WebView để âm thanh tiếp tục khi tắt màn hình / chuyển app.
         if (!Prefs.backgroundPlay) {
             runCommand("pause")
@@ -878,6 +894,8 @@ class MainActivity : Activity(), SettingsPanel.Host {
             alpha = 0.85f
             contentDescription = getString(R.string.settings_title)
         }
+        fabGlow = OrbitDrawable(resources.displayMetrics.density, -1f, 3f)
+        fab.foreground = fabGlow
         root.addView(fab, FrameLayout.LayoutParams(size, size))
 
         val slop = ViewConfiguration.get(this).scaledTouchSlop

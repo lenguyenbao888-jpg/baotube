@@ -12,50 +12,37 @@ import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Nền động cho ngăn kéo: đốm sáng lấp lánh trôi chậm + hoa mai, hoa đào rơi.
+ * Nền động cho ngăn kéo: nốt nhạc mờ bay lên + thỉnh thoảng một sao băng vụt qua.
  * Chỉ vẽ lại khi có người gọi invalidate (ngăn kéo đang mở), nên đóng lại là không tốn pin.
  */
 class AmbientDrawable(private val density: Float, private val cornerPx: Float) : Drawable() {
 
     private val t0 = SystemClock.uptimeMillis()
     private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val note = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; strokeCap = Paint.Cap.ROUND }
+    private val star = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val clip = Path()
+    private val path = Path()
     private val rect = RectF()
     private var shader: LinearGradient? = null
     private var shaderH = 0f
 
-    private class Spark(val x: Float, val y: Float, val r: Float, val driftX: Float, val driftY: Float, val speed: Float, val phase: Float)
-    private class Petal(val x: Float, val speed: Float, val phase: Float, val size: Float, val sway: Float, val spin: Float, val mai: Boolean)
+    private class Note(val x: Float, val speed: Float, val phase: Float, val size: Float, val kind: Int, val sway: Float)
 
-    private val sparks: List<Spark> = run {
-        val r = java.util.Random(11)
-        List(24) {
-            Spark(
-                x = r.nextFloat(), y = r.nextFloat(),
-                r = 1.0f + r.nextFloat() * 2.0f,                 // dp
-                driftX = (r.nextFloat() - 0.5f) * 30f,           // dp
-                driftY = (r.nextFloat() - 0.5f) * 40f,
-                speed = 0.35f + r.nextFloat() * 0.7f,            // tốc độ nhấp nháy
-                phase = r.nextFloat() * 2f * PI.toFloat()
-            )
-        }
-    }
-
-    private val petals: List<Petal> = run {
-        val r = java.util.Random(5)
-        List(9) { i ->
-            Petal(
-                x = 0.06f + 0.88f * ((i * 0.618f) % 1f),
-                speed = 0.034f + r.nextFloat() * 0.022f,         // rơi hết màn hình ~18–30 giây
+    private val notes: List<Note> = run {
+        val r = java.util.Random(7)
+        List(11) { i ->
+            Note(
+                x = 0.08f + 0.84f * ((i * 0.618f) % 1f),
+                speed = 0.018f + r.nextFloat() * 0.016f,   // chu kỳ ~ 30–55 giây
                 phase = r.nextFloat(),
-                size = 6f + r.nextFloat() * 4f,                  // dp
-                sway = 10f + r.nextFloat() * 14f,
-                spin = 25f + r.nextFloat() * 40f,                // độ/giây
-                mai = i % 2 == 0                                  // chẵn: hoa mai vàng, lẻ: hoa đào hồng
+                size = 9f + r.nextFloat() * 8f,            // dp
+                kind = i % 2,
+                sway = 8f + r.nextFloat() * 12f
             )
         }
     }
@@ -79,51 +66,87 @@ class AmbientDrawable(private val density: Float, private val cornerPx: Float) :
         bg.shader = shader
         canvas.drawRect(0f, 0f, w, h, bg)
 
-        // 1) Đốm sáng lấp lánh, trôi rất chậm
-        for (s in sparks) {
-            val tw = 0.5f + 0.5f * sin(t * s.speed + s.phase)             // 0..1
-            val cx = s.x * w + sin(t * 0.08f + s.phase) * s.driftX * density
-            val cy = s.y * h + sin(t * 0.06f + s.phase * 1.7f) * s.driftY * density
-            val r = s.r * density
-            dot.color = Color.argb((tw * 28f).toInt(), 150, 255, 190)       // quầng sáng
-            canvas.drawCircle(cx, cy, r * 3.2f, dot)
-            dot.color = Color.argb((60f + tw * 120f).toInt(), 220, 255, 235) // lõi
-            canvas.drawCircle(cx, cy, r, dot)
-        }
-
-        // 2) Hoa mai / hoa đào rơi
-        for (p in petals) {
-            val f = (t * p.speed + p.phase) % 1f                            // 0 = đỉnh, 1 = đáy
-            val sz = p.size * density
-            val y = -sz * 3f + f * (h + sz * 6f)
-            val x = p.x * w + sin(t * 0.7f + p.phase * 2f * PI.toFloat()) * p.sway * density
+        // 1) Nốt nhạc mờ bay lên
+        for (n in notes) {
+            val f = (t * n.speed + n.phase) % 1f           // 0 = đáy, 1 = đỉnh
+            val s = n.size * density
+            val y = h + s * 3f - f * (h + s * 6f)
+            val x = n.x * w + sin(t * 0.5f + n.phase * 2f * PI.toFloat()) * n.sway * density
             val fade = when {
-                f < 0.08f -> f / 0.08f
-                f > 0.85f -> (1f - f) / 0.15f
+                f < 0.12f -> f / 0.12f
+                f > 0.75f -> (1f - f) / 0.25f
                 else -> 1f
             }
-            val a = (fade * 150f).toInt().coerceIn(0, 255)
-            flower(canvas, x, y, sz, t * p.spin + p.phase * 360f, a, p.mai)
+            note.color = Color.argb((fade * 46f).toInt().coerceIn(0, 255), 255, 255, 255)
+            note.strokeWidth = s * 0.16f
+            if (n.kind == 0) single(canvas, x, y, s) else double(canvas, x, y, s)
         }
+
+        // 2) Sao băng: hai sao với chu kỳ khác nhau, mỗi lần vụt qua ~1 giây theo đường chéo ngẫu nhiên
+        shootingStar(canvas, t, w, h, 8.3f, 3.0f, 1)
+        shootingStar(canvas, t, w, h, 13.1f, 9.5f, 2)
         canvas.restore()
     }
 
-    /** Một bông hoa 5 cánh: mai = vàng, đào = hồng. */
-    private fun flower(c: Canvas, x: Float, y: Float, s: Float, deg: Float, alpha: Int, mai: Boolean) {
+    private fun shootingStar(c: Canvas, t: Float, w: Float, h: Float, period: Float, offset: Float, seed: Int) {
+        val u = t + offset
+        val idx = (u / period).toInt()
+        val local = u - idx * period                 // giây trong chu kỳ
+        val dur = 1.0f
+        if (local > dur) return
+        val p = local / dur                          // 0..1
+        val r = java.util.Random((idx * 31 + seed).toLong())
+        val startX = (0.25f + r.nextFloat() * 0.75f) * w
+        val startY = r.nextFloat() * 0.45f * h
+        val ang = (PI.toFloat() * (0.62f + r.nextFloat() * 0.12f))   // hướng chéo xuống bên trái
+        val dx = cos(ang); val dy = sin(ang)
+        val travel = w * 0.9f
+        val hx = startX + dx * travel * p
+        val hy = startY + dy * travel * p
+        val tailLen = 70f * density
+        val tx = hx - dx * tailLen
+        val ty = hy - dy * tailLen
+        val a = (sin(p * PI.toFloat()) * 200f).toInt().coerceIn(0, 255)   // mờ vào, sáng giữa, mờ ra
+        star.strokeWidth = 1.8f * density
+        star.shader = LinearGradient(tx, ty, hx, hy, Color.argb(0, 255, 255, 255), Color.argb(a, 235, 255, 245), Shader.TileMode.CLAMP)
+        c.drawLine(tx, ty, hx, hy, star)
+        star.shader = null
+        note.color = Color.argb(a, 255, 255, 255)
+        c.drawCircle(hx, hy, 1.9f * density, note)
+    }
+
+    private fun head(c: Canvas, x: Float, y: Float, s: Float) {
         c.save()
-        c.translate(x, y)
-        c.rotate(deg)
-        dot.color = if (mai) Color.argb(alpha, 255, 214, 79) else Color.argb(alpha, 255, 172, 196)
-        for (k in 0 until 5) {
-            c.save()
-            c.rotate(72f * k)
-            rect.set(-s * 0.36f, -s * 1.05f, s * 0.36f, -s * 0.1f)
-            c.drawOval(rect, dot)
-            c.restore()
-        }
-        dot.color = Color.argb(alpha, 255, 240, 200)                          // nhụy
-        c.drawCircle(0f, 0f, s * 0.22f, dot)
+        c.rotate(-20f, x, y)
+        rect.set(x - s * 0.55f, y - s * 0.4f, x + s * 0.55f, y + s * 0.4f)
+        c.drawOval(rect, note)
         c.restore()
+    }
+
+    private fun single(c: Canvas, x: Float, y: Float, s: Float) {
+        head(c, x, y, s)
+        val sx = x + s * 0.5f
+        note.style = Paint.Style.STROKE
+        c.drawLine(sx, y, sx, y - s * 2.4f, note)
+        path.reset()
+        path.moveTo(sx, y - s * 2.4f)
+        path.quadTo(sx + s * 0.9f, y - s * 1.9f, sx + s * 0.7f, y - s * 1.1f)
+        c.drawPath(path, note)
+        note.style = Paint.Style.FILL
+    }
+
+    private fun double(c: Canvas, x: Float, y: Float, s: Float) {
+        val x2 = x + s * 1.5f
+        head(c, x, y, s)
+        head(c, x2, y - s * 0.2f, s)
+        val s1 = x + s * 0.5f
+        val s2 = x2 + s * 0.5f
+        note.style = Paint.Style.STROKE
+        c.drawLine(s1, y, s1, y - s * 2.4f, note)
+        c.drawLine(s2, y - s * 0.2f, s2, y - s * 2.6f, note)
+        note.strokeWidth = s * 0.34f
+        c.drawLine(s1, y - s * 2.4f, s2, y - s * 2.6f, note)
+        note.style = Paint.Style.FILL
     }
 
     override fun setAlpha(alpha: Int) {}

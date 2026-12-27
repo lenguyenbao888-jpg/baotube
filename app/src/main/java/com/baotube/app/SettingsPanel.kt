@@ -60,6 +60,7 @@ class SettingsPanel(
     private val pages = ArrayList<View>()
     private val tabViews = ArrayList<LinearLayout>()
     private var savedTitle: TextView? = null
+    private var logoView: ImageView? = null
 
     private lateinit var headerAvatar: AvatarView
     private lateinit var headerName: TextView
@@ -128,6 +129,7 @@ class SettingsPanel(
         override fun run() {
             if (!isOpen) return
             drawer.invalidate()
+            logoView?.invalidate()
             drawer.postDelayed(this, 33)
         }
     }
@@ -208,6 +210,8 @@ class SettingsPanel(
                 }
             }
         }
+        logo.foreground = OrbitDrawable(resources.displayMetrics.density, dp(12).toFloat(), 3f)
+        logoView = logo
         row.addView(logo, LinearLayout.LayoutParams(dp(56), dp(56)))
 
         val col = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
