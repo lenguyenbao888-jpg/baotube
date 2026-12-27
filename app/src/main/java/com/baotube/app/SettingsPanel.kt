@@ -183,7 +183,19 @@ class SettingsPanel(
 
         val logo = ImageView(activity).apply {
             setImageResource(R.drawable.ic_biem_icon)
-            scaleType = ImageView.ScaleType.CENTER_CROP
+            // Phóng to chữ B bên trong khung (ảnh gốc có nhiều viền xanh quanh chữ B)
+            scaleType = ImageView.ScaleType.MATRIX
+            addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ ->
+                val iv = v as ImageView
+                val dr = iv.drawable ?: return@addOnLayoutChangeListener
+                val w = (r - l).toFloat(); val h = (b - t).toFloat()
+                if (w <= 0f || h <= 0f) return@addOnLayoutChangeListener
+                val sc = Math.max(w / dr.intrinsicWidth, h / dr.intrinsicHeight) * 1.7f
+                val m = android.graphics.Matrix()
+                m.postScale(sc, sc)
+                m.postTranslate((w - dr.intrinsicWidth * sc) / 2f, (h - dr.intrinsicHeight * sc) / 2f)
+                iv.imageMatrix = m
+            }
             clipToOutline = true
             outlineProvider = object : android.view.ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: android.graphics.Outline) {
@@ -191,7 +203,7 @@ class SettingsPanel(
                 }
             }
         }
-        row.addView(logo, LinearLayout.LayoutParams(dp(48), dp(48)))
+        row.addView(logo, LinearLayout.LayoutParams(dp(56), dp(56)))
 
         val col = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         val s = SpannableString("BiEmTube")
