@@ -90,13 +90,7 @@ class SettingsPanel(
         drawer = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             isClickable = true // chặn chạm xuyên xuống scrim
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.parseColor("#0A1F14"), Color.parseColor("#000000"))
-            ).apply {
-                val r = dp(24).toFloat()
-                cornerRadii = floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
-            }
+            background = AmbientDrawable(resources.displayMetrics.density, dp(24).toFloat())
             setPadding(dp(20), dp(18), dp(20), dp(14))
         }
         addView(drawer, LayoutParams(drawerWidth, MATCH))
@@ -129,10 +123,21 @@ class SettingsPanel(
 
     // ------------------------------------------------------------------ mở / đóng
 
+    // Làm nền động chuyển động: vẽ lại ~30 khung/giây, chỉ khi ngăn kéo đang mở
+    private val ticker = object : Runnable {
+        override fun run() {
+            if (!isOpen) return
+            drawer.invalidate()
+            drawer.postDelayed(this, 33)
+        }
+    }
+
     fun show() {
         if (isOpen) return
         isOpen = true
         visibility = View.VISIBLE
+        drawer.removeCallbacks(ticker)
+        drawer.post(ticker)
         if (page == 1) refreshSaved()
         scrim.alpha = 0f
         scrim.animate().alpha(1f).setDuration(180).start()
