@@ -122,6 +122,15 @@
   ].join(',');
 
   // Khung quảng cáo thật của YouTube (nhãn ad-showing một mình có thể còn sót lại sau khi quảng cáo hết)
+  /* Chế độ "tải sẵn": trang ẩn chuẩn bị bài kế tiếp cho phần nối bài. Im lặng cho tới khi được gọi __baoFadeIn. */
+  var PRE = /[?&]bao_pre=1/.test(location.search);
+  if (PRE) {
+    var _origPlay = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      try { if (PRE) { this.volume = 0; this.muted = true; } } catch (e) {}
+      return _origPlay.apply(this, arguments);
+    };
+  }
   var AD_UI = '.ytp-ad-player-overlay, .ytp-ad-player-overlay-layout, .ytp-ad-simple-ad-badge, .ytp-ad-text, ' +
     '.ytp-ad-preview-container, .ytp-ad-skip-button-container, .ytp-ad-badge-container, .ad-interrupting';
   var MAX_AD_SEC = 120; // video dài hơn mức này là bài hát, không bao giờ tua
@@ -152,7 +161,7 @@
       v.__baoAd = false;
       // Hết quảng cáo: luôn bật tiếng lại (không khôi phục trạng thái "tắt tiếng" đã lưu, vì có thể là do chính quảng cáo)
       try { v.muted = false; v.playbackRate = 1; } catch (e) {}
-    } else if (!adShowing && v.muted && /^\/watch/.test(location.pathname)) {
+    } else if (!adShowing && !PRE && v.muted && /^\/watch/.test(location.pathname)) {
       // Trình duyệt di động của YouTube không có nút tắt tiếng: nếu video bài hát đang bị tắt tiếng thì bật lại
       try {
         var mpl = document.getElementById('movie_player');
@@ -1558,6 +1567,7 @@
     }
   }
   function autoPlay() {
+    if (PRE) return;
     if (!/^\/watch/.test(location.pathname)) return;
     var v = mainVideo(), id = videoId();
     if (id !== curAutoId) { curAutoId = id; playTries[id] = 0; if (id) { delete userPaused[id]; delete stuckStage[id]; delete repeatTap[id]; } }
@@ -1597,10 +1607,20 @@
       if (e.target && e.target.tagName === 'VIDEO' && /^\/watch/.test(location.pathname)) noteId();
     }, true);
   });
+  var endedSent = {};
   document.addEventListener('ended', function (e) {
     var v = e.target;
     if (!v || v.tagName !== 'VIDEO' || !/^\/watch/.test(location.pathname)) return;
     var id = noteId();
+    // Bài thật sự phát hết (không phải quảng cáo): báo cho app để chuyển bài trong danh sách Đã lưu
+    try {
+      if (id && !endedSent[id] && isFinite(v.duration) && v.duration > 20 && v.currentTime > v.duration - 3 &&
+          !(document.querySelector('.ad-showing') && document.querySelector(AD_UI))) {
+        endedSent[id] = true;
+        if (window.BaoBridge && BaoBridge.onEnded) BaoBridge.onEnded(id);
+        return;
+      }
+    } catch (x) {}
     if (!id || rescued[id] || !isFinite(v.duration) || v.duration <= MAX_AD_SEC) return;
     var started = idStart[id] || Date.now();
     if (Date.now() - started > 8000) return;       // đã nghe được một lúc: kết thúc thật
@@ -1612,6 +1632,70 @@
   }, true);
 
   setInterval(autoPlay, 1000);
+
+  /* ----------------------------------- Nối bài kiểu liên khúc */
+  var FADE_SEC = 3, sentPre = {}, sentX = {}, preDone = false, fadeTimer = 0;
+  function realAd() { return !!(document.querySelector('.ad-showing') && document.querySelector(AD_UI)); }
+
+  // Trang tải sẵn: phát im lặng cho đủ dữ liệu, rồi dừng ở 0:00 và báo "sẵn sàng"
+  setInterval(function () {
+    if (!PRE) return;
+    var v = mainVideo();
+    if (!v || !/^\/watch/.test(location.pathname)) return;
+    try { v.volume = 0; v.muted = true; } catch (e) {}
+    var id = videoId();
+    if (!preDone) {
+      if (v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+      if (!realAd() && v.readyState >= 3 && v.currentTime > 0.3 && isFinite(v.duration) && v.duration > 20) {
+        try { v.pause(); v.currentTime = 0; } catch (e) {}
+        preDone = true;
+        if (window.BaoBridge && BaoBridge.preReady) BaoBridge.preReady(id);
+      }
+    } else if (!v.paused) {
+      try { v.pause(); } catch (e) {}
+    }
+  }, 250);
+
+  // Trang đang phát: sắp hết bài thì báo app (tải sẵn bài kế, rồi nối chồng)
+  setInterval(function () {
+    if (PRE || !/^\/watch/.test(location.pathname)) return;
+    var v = mainVideo(), id = videoId();
+    if (!v || !id || v.paused || realAd() || !isFinite(v.duration) || v.duration < 30) return;
+    var rem = v.duration - v.currentTime;
+    if (!window.BaoBridge || !BaoBridge.nearEnd) return;
+    if (rem <= 14 && !sentPre[id]) { sentPre[id] = true; BaoBridge.nearEnd(id, 'pre'); }
+    if (rem <= FADE_SEC + 0.15 && !sentX[id]) { sentX[id] = true; BaoBridge.nearEnd(id, 'cross'); }
+  }, 250);
+
+  function ramp(v, from, to, sec, done) {
+    clearInterval(fadeTimer);
+    var t0 = Date.now();
+    fadeTimer = setInterval(function () {
+      var f = Math.min(1, (Date.now() - t0) / (sec * 1000));
+      try { v.volume = Math.max(0, Math.min(1, from + (to - from) * f)); } catch (e) {}
+      if (f >= 1) { clearInterval(fadeTimer); if (done) done(); }
+    }, 100);
+  }
+
+  // Bài mới: từ im lặng to dần
+  window.__baoFadeIn = function (sec) {
+    var v = mainVideo();
+    if (!v) return;
+    PRE = false;
+    var id = videoId();
+    if (id) { idStart[id] = Date.now(); delete stuckStage[id]; delete userPaused[id]; }
+    try { v.muted = false; v.volume = 0; } catch (e) {}
+    ytPlay();
+    var p = v.play(); if (p && p.catch) p.catch(function () { clickBigPlay(); });
+    ramp(v, 0, 1, sec, function () { try { v.volume = 1; } catch (e) {} });
+  };
+
+  // Bài cũ: nhỏ dần rồi dừng
+  window.__baoFadeOut = function (sec) {
+    var v = mainVideo();
+    if (!v) return;
+    ramp(v, v.volume, 0, sec, function () { try { v.pause(); } catch (e) {} });
+  };
 
   /* ----------------------------------- Lệnh từ nút thông báo (phát/tạm dừng) */
   window.__baoCmd = function (c) {

@@ -38,6 +38,8 @@ class PlaybackService : Service() {
         const val ACTION_UPDATE = "com.baotube.app.action.UPDATE"
         const val ACTION_TOGGLE = "com.baotube.app.action.TOGGLE"
         const val ACTION_STOP = "com.baotube.app.action.STOP"
+        const val ACTION_NEXT = "com.baotube.app.action.NEXT"
+        const val ACTION_PREV = "com.baotube.app.action.PREV"
         private const val CHANNEL = "baotube_playback"
         private const val NOTIF_ID = 1001
         private const val IDLE_STOP_MS = 5 * 60 * 1000L
@@ -68,6 +70,8 @@ class PlaybackService : Service() {
                 override fun onPlay() { Media.send("play") }
                 override fun onPause() { Media.send("pause") }
                 override fun onSeekTo(pos: Long) { Media.send("seek:" + (pos / 1000.0)) }
+                override fun onSkipToNext() { Media.send("next") }
+                override fun onSkipToPrevious() { Media.send("prev") }
             })
             isActive = true
         }
@@ -77,6 +81,8 @@ class PlaybackService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_TOGGLE -> Media.send(if (Media.playing) "pause" else "play")
+            ACTION_NEXT -> Media.send("next")
+            ACTION_PREV -> Media.send("prev")
             ACTION_STOP -> {
                 Media.send("pause")
                 shutdown()
@@ -147,6 +153,12 @@ class PlaybackService : Service() {
             getString(if (Media.playing) R.string.notif_pause else R.string.notif_play),
             serviceIntent(ACTION_TOGGLE, 1)
         ).build()
+        val prev = Notification.Action.Builder(
+            Icon.createWithResource(this, R.drawable.ic_prev), "Bài trước", serviceIntent(ACTION_PREV, 3)
+        ).build()
+        val next = Notification.Action.Builder(
+            Icon.createWithResource(this, R.drawable.ic_next), "Bài sau", serviceIntent(ACTION_NEXT, 4)
+        ).build()
         val close = Notification.Action.Builder(
             Icon.createWithResource(this, R.drawable.ic_close),
             getString(R.string.notif_close),
@@ -164,12 +176,14 @@ class PlaybackService : Service() {
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setOngoing(Media.playing)
+            .addAction(prev)
             .addAction(toggle)
+            .addAction(next)
             .addAction(close)
             .setStyle(
                 Notification.MediaStyle()
                     .setMediaSession(session.sessionToken)
-                    .setShowActionsInCompactView(0, 1)
+                    .setShowActionsInCompactView(0, 1, 2)
             )
         art?.let { b.setLargeIcon(it) }
         return b.build()
@@ -188,7 +202,8 @@ class PlaybackService : Service() {
             PlaybackState.Builder()
                 .setActions(
                     PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or
-                        PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SEEK_TO
+                        PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SEEK_TO or
+                        PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS
                 )
                 .setState(state, Media.posMs, if (Media.playing) 1f else 0f)
                 .build()

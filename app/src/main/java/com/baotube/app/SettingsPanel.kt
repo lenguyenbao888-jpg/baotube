@@ -108,6 +108,8 @@ class SettingsPanel(
         buildTabs() // chỉ để giữ chỉ số trang; thanh tab (Cài đặt / Đã lưu / Cá nhân) không hiển thị nữa
         updateSavedCount()
 
+        drawer.addView(buildQueueBar(), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
+
         val footer = TextView(activity).apply {
             text = "Zalo : 0905.844.522"
             setTextColor(Color.WHITE)
@@ -446,6 +448,7 @@ class SettingsPanel(
     fun refreshSaved() {
         val items = SavedStore.list()
         updateSavedCount(items.size)
+        if (::chipOrder.isInitialized) refreshQueueUi()
         savedList.removeAllViews()
         savedEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
         for (item in items) savedList.addView(savedRow(item), LinearLayout.LayoutParams(MATCH, WRAP))
@@ -458,7 +461,14 @@ class SettingsPanel(
             setPadding(0, dp(6), 0, dp(6))
             setOnClickListener {
                 hide()
-                host.openVideo(item.id)
+                if (SavedQueue.active) SavedQueue.jumpTo(item.id) else host.openVideo(item.id)
+            }
+            if (item.id == Media.videoId) {
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(10).toFloat()
+                    setColor(Color.parseColor("#260C9448"))
+                }
+                setPadding(dp(4), dp(6), dp(0), dp(6))
             }
         }
         val thumb = ImageView(activity).apply {
@@ -682,6 +692,71 @@ class SettingsPanel(
             setColor(Color.parseColor("#22FFFFFF"))
             setStroke(dp(1), Color.parseColor("#33FFFFFF"))
         }
+    }
+
+    // ------------------------------------------------ Hàng nút phát danh sách Đã lưu
+
+    private lateinit var chipOrder: TextView
+    private lateinit var chipShuffle: TextView
+    private lateinit var chipRepeat: TextView
+
+    private fun buildQueueBar(): View {
+        val bar = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        fun chip(label: String): TextView = TextView(activity).apply {
+            text = label
+            textSize = 12.5f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            maxLines = 1
+            setPadding(dp(4), dp(10), dp(4), dp(10))
+        }
+        chipOrder = chip("▶ Thứ tự")
+        chipShuffle = chip("🔀 Ngẫu nhiên")
+        chipRepeat = chip("🔁 Lặp lại")
+
+        chipOrder.setOnClickListener { toggleQueue(false) }
+        chipShuffle.setOnClickListener { toggleQueue(true) }
+        chipRepeat.setOnClickListener {
+            Prefs.queueRepeat = !Prefs.queueRepeat
+            refreshQueueUi()
+        }
+        val lp = { LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(3); rightMargin = dp(3) } }
+        bar.addView(chipOrder, lp())
+        bar.addView(chipShuffle, lp())
+        bar.addView(chipRepeat, lp())
+        refreshQueueUi()
+        return bar
+    }
+
+    private fun toggleQueue(shuffle: Boolean) {
+        if (SavedQueue.active && SavedQueue.shuffle == shuffle) {
+            SavedQueue.stop()
+            refreshQueueUi()
+            return
+        }
+        if (SavedQueue.start(shuffle)) {
+            refreshQueueUi()
+            hide()
+        } else {
+            Toast.makeText(activity, "Chưa có bài nào được lưu", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun styleChip(c: TextView, selected: Boolean) {
+        c.setTextColor(if (selected) Color.WHITE else orange)
+        c.background = GradientDrawable().apply {
+            cornerRadius = dp(18).toFloat()
+            if (selected) setColor(orange) else {
+                setStroke(dp(1), orange)
+                setColor(Color.parseColor("#140C9448"))
+            }
+        }
+    }
+
+    private fun refreshQueueUi() {
+        styleChip(chipOrder, SavedQueue.active && !SavedQueue.shuffle)
+        styleChip(chipShuffle, SavedQueue.active && SavedQueue.shuffle)
+        styleChip(chipRepeat, Prefs.queueRepeat)
     }
 
     private fun pill(label: String, solid: Boolean, onClick: () -> Unit): TextView = TextView(activity).apply {

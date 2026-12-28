@@ -47,6 +47,15 @@ object Prefs {
         get() = sp.getFloat("fabY", 0.35f)
         set(v) = sp.edit().putFloat("fabY", v).apply()
 
+    /** Lần cuối bạn chọn kiểu phát nào (true = ngẫu nhiên), dùng khi bấm Bài sau ở thông báo. */
+    fun queueShuffle(): Boolean = sp.getBoolean("queueShuffle", false)
+    fun setQueueShuffle(v: Boolean) = sp.edit().putBoolean("queueShuffle", v).apply()
+
+    /** Phát danh sách Đã lưu: lặp lại khi hết danh sách. */
+    var queueRepeat: Boolean
+        get() = sp.getBoolean("queueRepeat", false)
+        set(v) = sp.edit().putBoolean("queueRepeat", v).apply()
+
     /** Cá nhân: chỉ lưu trên máy. */
     var nickname: String
         get() = sp.getString("nickname", "") ?: ""
