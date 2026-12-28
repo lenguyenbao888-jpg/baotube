@@ -13,12 +13,8 @@ object SavedQueue {
     /** Do MainActivity đặt: mở một video để phát. */
     var play: ((String) -> Unit)? = null
 
-    /** Do MainActivity đặt: gọi khi hàng đợi dừng (để bỏ trang tải sẵn). */
-    var onStop: (() -> Unit)? = null
-
     private var order = ArrayList<String>()
     private var idx = -1
-    private var pending: ArrayList<String>? = null   // vòng kế tiếp (khi bật Lặp lại), tính trước để tải sẵn bài đầu
 
     val currentId: String get() = order.getOrNull(idx) ?: ""
 
@@ -34,8 +30,26 @@ object SavedQueue {
         }
         order = ids
         shuffle = shuffleMode
-        pending = null
         return true
+    }
+
+    /** Bật/tắt ngẫu nhiên khi đang phát: KHÔNG đổi bài hiện tại, chỉ các bài sau đổi thứ tự. */
+    fun setShuffle(on: Boolean) {
+        Prefs.setQueueShuffle(on)
+        if (!active) { shuffle = on; return }
+        sync()
+        val cur = currentId
+        val ids = ArrayList(SavedStore.ids())
+        if (ids.isEmpty()) { shuffle = on; return }
+        if (on) {
+            ids.shuffle()
+            if (cur.isNotEmpty() && ids.remove(cur)) ids.add(0, cur)
+            idx = 0
+        } else {
+            idx = if (cur.isNotEmpty()) ids.indexOf(cur).coerceAtLeast(0) else 0
+        }
+        order = ids
+        shuffle = on
     }
 
     /** Bắt đầu phát. @return false nếu chưa có bài nào được lưu. */
@@ -51,8 +65,6 @@ object SavedQueue {
         active = false
         order = ArrayList()
         idx = -1
-        pending = null
-        onStop?.invoke()
     }
 
     /** Người dùng bấm một bài trong danh sách khi hàng đợi đang chạy: phát từ bài đó rồi đi tiếp. */
@@ -60,7 +72,6 @@ object SavedQueue {
         val i = order.indexOf(id)
         if (i >= 0) {
             idx = i
-            pending = null
             play?.invoke(id)
         } else {
             start(shuffle, id)
@@ -82,34 +93,13 @@ object SavedQueue {
         sync()
         if (idx + 1 < order.size) {
             idx++
-        } else if (Prefs.queueRepeat) {
-            val p = pending
-            if (p != null && p.isNotEmpty()) {
-                order = p; idx = 0; pending = null
-            } else if (!build(shuffle, null)) {
-                stop()
-                return
-            }
+        } else if (Prefs.queueRepeat && build(shuffle, null)) {
+            // vòng mới (xáo lại nếu đang ngẫu nhiên)
         } else {
             stop()
             return
         }
         play?.invoke(order[idx])
-    }
-
-    /** Bài sẽ phát tiếp theo (không chuyển bài), dùng để tải sẵn. */
-    fun peekNext(): String? {
-        if (!active) return null
-        sync()
-        if (idx + 1 < order.size) return order[idx + 1]
-        if (!Prefs.queueRepeat) return null
-        if (pending == null) {
-            val ids = ArrayList(SavedStore.ids())
-            if (ids.isEmpty()) return null
-            if (shuffle) ids.shuffle()
-            pending = ids
-        }
-        return pending?.firstOrNull()
     }
 
     fun prev() {

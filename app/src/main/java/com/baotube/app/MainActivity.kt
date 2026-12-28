@@ -91,12 +91,11 @@ class MainActivity : Activity(), SettingsPanel.Host {
         setContentView(root)
         applySystemBars()
 
-        setupWebView(web)
+        setupWebView()
         buildFab()
         requestNotificationPermission()
 
         SavedQueue.play = { id -> openVideo(id) }
-        SavedQueue.onStop = { discardPre() }
         Media.handler = { cmd ->
             when (cmd) {
                 "next" -> SavedQueue.skip(true)
@@ -268,7 +267,6 @@ class MainActivity : Activity(), SettingsPanel.Host {
     override fun onDestroy() {
         Media.handler = null
         stopService(Intent(this, PlaybackService::class.java))
-        discardPre()
         overlayWeb?.let { root.removeView(overlayBox); it.destroy() }
         root.removeView(web)
         web.destroy()
@@ -300,15 +298,15 @@ class MainActivity : Activity(), SettingsPanel.Host {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun setupWebView(w: WebView) {
+    private fun setupWebView() {
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
-            setAcceptThirdPartyCookies(w, true)
+            setAcceptThirdPartyCookies(web, true)
         }
         ensureVietnamese()
 
-        w.setBackgroundColor(Color.parseColor(BG))
-        w.settings.apply {
+        web.setBackgroundColor(Color.parseColor(BG))
+        web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
@@ -325,17 +323,17 @@ class MainActivity : Activity(), SettingsPanel.Host {
                 .replace(" Version/4.0", "")
         }
 
-        w.addJavascriptInterface(Bridge(w), "BaoBridge")
+        web.addJavascriptInterface(Bridge(), "BaoBridge")
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(
-                w, script,
+                web, script,
                 setOf("https://m.youtube.com", "https://www.youtube.com", "https://youtube.com")
             )
             hasDocStartScript = true
         }
 
-        w.webViewClient = object : WebViewClient() {
+        web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val uri = request?.url ?: return false
                 return handleNavigation(uri)
@@ -353,25 +351,23 @@ class MainActivity : Activity(), SettingsPanel.Host {
                 super.onPageStarted(view, url, favicon)
                 // WebView cũ không hỗ trợ document-start: chèn muộn hơn (script tự chống chạy hai lần)
                 if (!hasDocStartScript) view?.evaluateJavascript(script, null)
-                pushConfig(w)
-                pushSaved(w)
+                pushConfig()
+                pushSaved()
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                pushConfig(w)
-                pushSaved(w)
+                pushConfig()
+                pushSaved()
             }
 
             override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
                 super.onReceivedError(view, request, error)
-                if (request?.isForMainFrame == true) {
-                    if (w === web) showError() else if (w === pre) discardPre()
-                }
+                if (request?.isForMainFrame == true) showError()
             }
         }
 
-        w.webChromeClient = object : WebChromeClient() {
+        web.webChromeClient = object : WebChromeClient() {
             override fun onShowCustomView(view: View?, callback: WebChromeClient.CustomViewCallback?) {
                 if (view == null || customView != null) {
                     callback?.onCustomViewHidden()
@@ -465,8 +461,8 @@ class MainActivity : Activity(), SettingsPanel.Host {
     }
 
     /** Gửi cấu hình hiện tại xuống trang (áp dụng ngay, không cần tải lại). */
-    private fun pushConfig(target: WebView = web) {
-        target.evaluateJavascript("window.__baoSetConfig&&window.__baoSetConfig(${Prefs.toJson()})", null)
+    private fun pushConfig() {
+        web.evaluateJavascript("window.__baoSetConfig&&window.__baoSetConfig(${Prefs.toJson()})", null)
     }
 
     private fun runCommand(cmd: String) {
@@ -476,7 +472,7 @@ class MainActivity : Activity(), SettingsPanel.Host {
     // ------------------------------------------------------- Cầu nối JS <-> app
 
     /** Các hàm này được gọi từ trang web (luồng nền), nên chỉ đụng tới thứ an toàn đa luồng. */
-    inner class Bridge(private val owner: WebView) {
+    inner class Bridge {
         /** Chạm thật vào WebView tại toạ độ (px CSS của trang), giống ngón tay người dùng. */
         @JavascriptInterface
         fun tapAt(x: Float, y: Float) {
@@ -553,27 +549,11 @@ class MainActivity : Activity(), SettingsPanel.Host {
         /** Bài vừa phát hết: nếu đang phát danh sách Đã lưu thì chuyển bài. */
         @JavascriptInterface
         fun onEnded(id: String) {
-            runOnUiThread { if (owner === web) SavedQueue.onEnded(id) }
-        }
-
-        /** Trang đang phát báo sắp hết bài: "pre" = tải sẵn bài kế, "cross" = bắt đầu nối chồng. */
-        @JavascriptInterface
-        fun nearEnd(id: String, kind: String) {
-            runOnUiThread {
-                if (owner !== web || !SavedQueue.active || id != SavedQueue.currentId) return@runOnUiThread
-                if (kind == "pre") preloadNext() else if (kind == "cross") crossfadeNow()
-            }
-        }
-
-        /** Trang tải sẵn đã có đủ dữ liệu, sẵn sàng phát. */
-        @JavascriptInterface
-        fun preReady(id: String) {
-            runOnUiThread { if (owner === pre && id == preId) preIsReady = true }
+            runOnUiThread { SavedQueue.onEnded(id) }
         }
 
         @JavascriptInterface
         fun onMedia(json: String) {
-            if (owner !== web) return
             try {
                 val o = JSONObject(json)
                 Media.videoId = o.optString("id")
@@ -715,7 +695,7 @@ class MainActivity : Activity(), SettingsPanel.Host {
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             userAgentString = web.settings.userAgentString
         }
-        ow.addJavascriptInterface(Bridge(ow), "BaoBridge")
+        ow.addJavascriptInterface(Bridge(), "BaoBridge")
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(
                 ow, script,
@@ -1036,72 +1016,7 @@ class MainActivity : Activity(), SettingsPanel.Host {
         web.reload()
     }
 
-    // ------------------------------------------------ Nối bài kiểu liên khúc (danh sách Đã lưu)
-
-    private val FADE_SEC = 3
-    private var pre: WebView? = null          // trang tải sẵn bài kế tiếp (nằm dưới trang chính, không thấy)
-    private var preId = ""
-    private var preIsReady = false
-
-    private fun preloadNext() {
-        if (pre != null) return
-        val nid = SavedQueue.peekNext() ?: return
-        val w = BgWebView(this)
-        setupWebView(w)
-        pre = w
-        preId = nid
-        preIsReady = false
-        root.addView(w, 0, FrameLayout.LayoutParams(MATCH, MATCH))
-        w.loadUrl("https://m.youtube.com/watch?v=$nid&hl=vi&bao_pre=1")
-    }
-
-    private fun discardPre() {
-        val w = pre ?: return
-        pre = null
-        preId = ""
-        preIsReady = false
-        try {
-            root.removeView(w)
-            w.loadUrl("about:blank")
-            w.destroy()
-        } catch (e: Exception) {
-        }
-    }
-
-    /** Còn ~3 giây: nếu bài kế đã tải sẵn thì chuyển bài (openVideo sẽ nối chồng). */
-    private fun crossfadeNow() {
-        if (pre != null && preIsReady && preId == SavedQueue.peekNext()) SavedQueue.next()
-    }
-
-    /** Đưa trang tải sẵn lên làm trang chính: bài mới nhỏ -> to dần, bài cũ to -> nhỏ dần rồi bỏ. */
-    private fun promotePre() {
-        val nw = pre ?: return
-        val old = web
-        pre = null
-        preId = ""
-        preIsReady = false
-        root.removeView(nw)
-        root.addView(nw, root.indexOfChild(old) + 1, FrameLayout.LayoutParams(MATCH, MATCH))
-        web = nw
-        nw.evaluateJavascript("window.__baoFadeIn&&window.__baoFadeIn($FADE_SEC)", null)
-        old.evaluateJavascript("window.__baoFadeOut&&window.__baoFadeOut($FADE_SEC)", null)
-        old.postDelayed({
-            try {
-                root.removeView(old)
-                old.loadUrl("about:blank")
-                old.destroy()
-            } catch (e: Exception) {
-            }
-        }, FADE_SEC * 1000L + 600L)
-        nw.requestFocus()
-    }
-
     override fun openVideo(id: String) {
-        if (pre != null && preIsReady && preId == id) {
-            promotePre()
-            return
-        }
-        discardPre()
         web.loadUrl("https://m.youtube.com/watch?v=$id&hl=vi")
     }
 
@@ -1120,8 +1035,8 @@ class MainActivity : Activity(), SettingsPanel.Host {
     }
 
     /** Báo cho trang biết video nào đã lưu để tô sáng nút dấu trang. */
-    private fun pushSaved(target: WebView = web) {
-        target.evaluateJavascript(
+    private fun pushSaved() {
+        web.evaluateJavascript(
             "window.__baoSetSaved&&window.__baoSetSaved(${JSONArray(SavedStore.ids())})", null
         )
     }

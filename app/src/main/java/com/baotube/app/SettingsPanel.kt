@@ -132,6 +132,7 @@ class SettingsPanel(
             if (!isOpen) return
             drawer.invalidate()
             logoView?.invalidate()
+            if (::btnPlay.isInitialized && shownPlaying != isPlayingNow()) refreshQueueUi()
             drawer.postDelayed(this, 33)
         }
     }
@@ -448,7 +449,7 @@ class SettingsPanel(
     fun refreshSaved() {
         val items = SavedStore.list()
         updateSavedCount(items.size)
-        if (::chipOrder.isInitialized) refreshQueueUi()
+        if (::btnPlay.isInitialized) refreshQueueUi()
         savedList.removeAllViews()
         savedEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
         for (item in items) savedList.addView(savedRow(item), LinearLayout.LayoutParams(MATCH, WRAP))
@@ -696,67 +697,78 @@ class SettingsPanel(
 
     // ------------------------------------------------ Hàng nút phát danh sách Đã lưu
 
-    private lateinit var chipOrder: TextView
-    private lateinit var chipShuffle: TextView
-    private lateinit var chipRepeat: TextView
+    private lateinit var btnShuffle: ImageView
+    private lateinit var btnPlay: ImageView
+    private lateinit var btnRepeat: ImageView
+    private var pendingPlayUntil = 0L
+    private var shownPlaying: Boolean? = null
 
     private fun buildQueueBar(): View {
-        val bar = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
-        fun chip(label: String): TextView = TextView(activity).apply {
-            text = label
-            textSize = 12.5f
-            typeface = Typeface.DEFAULT_BOLD
+        val bar = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            maxLines = 1
-            setPadding(dp(4), dp(10), dp(4), dp(10))
         }
-        chipOrder = chip("▶ Thứ tự")
-        chipShuffle = chip("🔀 Ngẫu nhiên")
-        chipRepeat = chip("🔁 Lặp lại")
+        fun btn(res: Int): ImageView = ImageView(activity).apply {
+            setImageResource(res)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            isClickable = true
+        }
+        btnShuffle = btn(R.drawable.ic_q_shuffle)
+        btnPlay = btn(R.drawable.ic_q_play)
+        btnRepeat = btn(R.drawable.ic_q_repeat)
 
-        chipOrder.setOnClickListener { toggleQueue(false) }
-        chipShuffle.setOnClickListener { toggleQueue(true) }
-        chipRepeat.setOnClickListener {
+        btnShuffle.setOnClickListener {
+            SavedQueue.setShuffle(!Prefs.queueShuffle())
+            refreshQueueUi()
+        }
+        btnRepeat.setOnClickListener {
             Prefs.queueRepeat = !Prefs.queueRepeat
             refreshQueueUi()
         }
-        val lp = { LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(3); rightMargin = dp(3) } }
-        bar.addView(chipOrder, lp())
-        bar.addView(chipShuffle, lp())
-        bar.addView(chipRepeat, lp())
+        btnPlay.setOnClickListener {
+            if (isPlayingNow()) {
+                pendingPlayUntil = 0L
+                Media.send("pause")
+            } else {
+                if (SavedQueue.active) {
+                    Media.send("play")
+                } else if (!SavedQueue.start(Prefs.queueShuffle())) {
+                    Toast.makeText(activity, "Chưa có bài nào được lưu", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                pendingPlayUntil = android.os.SystemClock.uptimeMillis() + 8000
+            }
+            refreshQueueUi()
+        }
+        // Mỗi nút 72dp (gấp đôi bản trước), chia đều 3 phần, căn giữa
+        for (v in listOf(btnShuffle, btnPlay, btnRepeat)) {
+            val cell = FrameLayout(activity)
+            cell.addView(v, FrameLayout.LayoutParams(dp(72), dp(72), Gravity.CENTER))
+            bar.addView(cell, LinearLayout.LayoutParams(0, WRAP, 1f))
+        }
         refreshQueueUi()
         return bar
     }
 
-    private fun toggleQueue(shuffle: Boolean) {
-        if (SavedQueue.active && SavedQueue.shuffle == shuffle) {
-            SavedQueue.stop()
-            refreshQueueUi()
-            return
-        }
-        if (SavedQueue.start(shuffle)) {
-            refreshQueueUi()
-            hide()
-        } else {
-            Toast.makeText(activity, "Chưa có bài nào được lưu", Toast.LENGTH_SHORT).show()
-        }
-    }
+    private fun isPlayingNow(): Boolean =
+        Media.playing || android.os.SystemClock.uptimeMillis() < pendingPlayUntil
 
-    private fun styleChip(c: TextView, selected: Boolean) {
-        c.setTextColor(if (selected) Color.WHITE else orange)
+    private fun styleBtn(c: ImageView, selected: Boolean) {
         c.background = GradientDrawable().apply {
             cornerRadius = dp(18).toFloat()
-            if (selected) setColor(orange) else {
-                setStroke(dp(1), orange)
-                setColor(Color.parseColor("#140C9448"))
-            }
+            setStroke(dp(1), orange)
+            setColor(if (selected) orange else Color.parseColor("#140C9448"))
         }
     }
 
     private fun refreshQueueUi() {
-        styleChip(chipOrder, SavedQueue.active && !SavedQueue.shuffle)
-        styleChip(chipShuffle, SavedQueue.active && SavedQueue.shuffle)
-        styleChip(chipRepeat, Prefs.queueRepeat)
+        val playing = isPlayingNow()
+        shownPlaying = playing
+        btnPlay.setImageResource(if (playing) R.drawable.ic_q_pause else R.drawable.ic_q_play)
+        styleBtn(btnPlay, playing)
+        styleBtn(btnShuffle, Prefs.queueShuffle())
+        styleBtn(btnRepeat, Prefs.queueRepeat)
     }
 
     private fun pill(label: String, solid: Boolean, onClick: () -> Unit): TextView = TextView(activity).apply {
