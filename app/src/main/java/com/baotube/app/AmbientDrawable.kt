@@ -16,7 +16,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Nền động cho ngăn kéo: nốt nhạc mờ bay lên + thỉnh thoảng một sao băng vụt qua.
+ * Nền động cho ngăn kéo: nền đen #000000 + thỉnh thoảng một sao băng vụt qua.
  * Chỉ vẽ lại khi có người gọi invalidate (ngăn kéo đang mở), nên đóng lại là không tốn pin.
  */
 class AmbientDrawable(private val density: Float, private val cornerPx: Float) : Drawable() {
@@ -60,29 +60,13 @@ class AmbientDrawable(private val density: Float, private val cornerPx: Float) :
         canvas.clipPath(clip)
 
         if (shader == null || shaderH != h) {
-            shader = LinearGradient(0f, 0f, 0f, h, Color.parseColor("#0A1F14"), Color.BLACK, Shader.TileMode.CLAMP)
+            shader = LinearGradient(0f, 0f, 0f, h, Color.parseColor("#000000"), Color.parseColor("#000000"), Shader.TileMode.CLAMP)
             shaderH = h
         }
         bg.shader = shader
         canvas.drawRect(0f, 0f, w, h, bg)
 
-        // 1) Nốt nhạc mờ bay lên
-        for (n in notes) {
-            val f = (t * n.speed + n.phase) % 1f           // 0 = đáy, 1 = đỉnh
-            val s = n.size * density
-            val y = h + s * 3f - f * (h + s * 6f)
-            val x = n.x * w + sin(t * 0.5f + n.phase * 2f * PI.toFloat()) * n.sway * density
-            val fade = when {
-                f < 0.12f -> f / 0.12f
-                f > 0.75f -> (1f - f) / 0.25f
-                else -> 1f
-            }
-            note.color = Color.argb((fade * 46f).toInt().coerceIn(0, 255), 255, 255, 255)
-            note.strokeWidth = s * 0.16f
-            if (n.kind == 0) single(canvas, x, y, s) else double(canvas, x, y, s)
-        }
-
-        // 2) Sao băng: hai sao với chu kỳ khác nhau, mỗi lần vụt qua ~1 giây theo đường chéo ngẫu nhiên
+        // Sao băng: hai sao với chu kỳ khác nhau, mỗi lần vụt qua ~1 giây theo đường chéo ngẫu nhiên
         shootingStar(canvas, t, w, h, 8.3f, 3.0f, 1)
         shootingStar(canvas, t, w, h, 13.1f, 9.5f, 2)
         canvas.restore()
