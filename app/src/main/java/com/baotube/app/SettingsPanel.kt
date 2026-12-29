@@ -47,6 +47,10 @@ class SettingsPanel(
     }
 
     private val orange = Color.parseColor("#0C9448")
+    // Phải khai báo TRƯỚC khối init (init dựng hàng nút và dùng các biến này)
+    private val glows = HashMap<ImageView, OrbitDrawable>()
+    private var pendingPlayUntil = 0L
+    private var shownPlaying: Boolean? = null
     private val red = Color.parseColor("#0C9448")
     private val dimWhite = Color.parseColor("#99FFFFFF")
 
@@ -705,8 +709,6 @@ class SettingsPanel(
     private lateinit var btnShuffle: ImageView
     private lateinit var btnPlay: ImageView
     private lateinit var btnRepeat: ImageView
-    private var pendingPlayUntil = 0L
-    private var shownPlaying: Boolean? = null
 
     private fun buildQueueBar(): View {
         val bar = LinearLayout(activity).apply {
@@ -759,7 +761,6 @@ class SettingsPanel(
     private fun isPlayingNow(): Boolean =
         Media.playing || android.os.SystemClock.uptimeMillis() < pendingPlayUntil
 
-    private val glows = HashMap<ImageView, OrbitDrawable>()
 
     private fun styleBtn(c: ImageView, selected: Boolean) {
         val g = glows.getOrPut(c) {
