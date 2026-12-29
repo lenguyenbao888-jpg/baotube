@@ -51,6 +51,7 @@ class SettingsPanel(
     private val glows = HashMap<ImageView, OrbitDrawable>()
     private var pendingPlayUntil = 0L
     private var shownPlaying: Boolean? = null
+    private var playToken = 0
     private val red = Color.parseColor("#0C9448")
     private val dimWhite = Color.parseColor("#99FFFFFF")
 
@@ -735,6 +736,7 @@ class SettingsPanel(
         }
         btnPlay.setOnClickListener {
             if (isPlayingNow()) {
+                playToken++                       // huỷ mọi lần "thử phát lại" đang chờ
                 pendingPlayUntil = 0L
                 Media.send("pause")
             } else {
@@ -744,7 +746,8 @@ class SettingsPanel(
                     Toast.makeText(activity, "Chưa có bài nào được lưu", Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
-                pendingPlayUntil = android.os.SystemClock.uptimeMillis() + 8000
+                pendingPlayUntil = android.os.SystemClock.uptimeMillis() + 7000
+                ensurePlaying()
             }
             refreshQueueUi()
         }
@@ -756,6 +759,19 @@ class SettingsPanel(
         }
         refreshQueueUi()
         return bar
+    }
+
+    /**
+     * Sau khi bấm Play: nếu sau ~1,3 giây nhạc vẫn chưa chạy (hoặc vừa chạy đã bị dừng) thì gửi lệnh phát lại,
+     * tối đa 4 lần, dừng ngay nếu bạn bấm Pause.
+     */
+    private fun ensurePlaying() {
+        val token = ++playToken
+        for (i in 1..4) {
+            drawer.postDelayed({
+                if (token == playToken && !Media.playing) Media.send("play")
+            }, 1300L * i)
+        }
     }
 
     private fun isPlayingNow(): Boolean =
