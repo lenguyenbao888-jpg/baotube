@@ -19,13 +19,16 @@ import android.os.SystemClock
 class OrbitDrawable(
     private val density: Float,
     private val cornerPx: Float,
-    private val secondsPerLap: Float = 3f
+    private val secondsPerLap: Float = 3f,
+    /** true: chỉ chạy một lần (hai tia xuất phát cùng chỗ, đối xứng, gặp nhau ở phía đối diện) rồi tắt. */
+    private val once: Boolean = false
 ) : Drawable() {
 
     /** Tắt thì không vẽ gì (dùng khi nút đang ẩn nhường chỗ cho vệt sáng ở chỗ khác). */
     var active = true
 
-    private val t0 = SystemClock.uptimeMillis()
+    private var t0 = SystemClock.uptimeMillis()
+    private var started = !once
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -40,6 +43,12 @@ class OrbitDrawable(
 
     private val steps = 16            // số đoạn nhỏ tạo đuôi mờ dần
     private val tailFraction = 0.17f  // độ dài đuôi so với chu vi
+
+    /** Chế độ một lần: chạy lại từ đầu. */
+    fun restart() { t0 = SystemClock.uptimeMillis(); started = true }
+
+    /** Chế độ một lần: còn đang chạy không (để View biết cần vẽ lại). */
+    fun running(): Boolean = once && started && (SystemClock.uptimeMillis() - t0) < secondsPerLap * 1000f
 
     private fun rebuild() {
         val inset = 1.6f * density
@@ -86,7 +95,13 @@ class OrbitDrawable(
         if (bounds.width() != pathW || bounds.height() != pathH) rebuild()
         if (len <= 0f) return
         val t = (SystemClock.uptimeMillis() - t0) / 1000f
-        val f = (t / secondsPerLap) % 1f
+        val f: Float
+        if (once) {
+            if (!started || t >= secondsPerLap) return
+            f = t / secondsPerLap * 0.5f      // chạy nửa vòng mỗi tia thì gặp nhau
+        } else {
+            f = (t / secondsPerLap) % 1f
+        }
         streak(canvas, f * len, 1)               // chạy thuận chiều kim đồng hồ
         streak(canvas, (1f - f) * len, -1)       // chạy ngược lại, hai vệt gặp nhau mỗi nửa vòng
     }

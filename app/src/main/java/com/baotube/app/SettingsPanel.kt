@@ -132,7 +132,10 @@ class SettingsPanel(
             if (!isOpen) return
             drawer.invalidate()
             logoView?.invalidate()
-            if (::btnPlay.isInitialized && shownPlaying != isPlayingNow()) refreshQueueUi()
+            if (::btnPlay.isInitialized) {
+                if (shownPlaying != isPlayingNow()) refreshQueueUi()
+                for ((v, g) in glows) if (g.running()) v.invalidate()
+            }
             drawer.postDelayed(this, 33)
         }
     }
@@ -144,6 +147,8 @@ class SettingsPanel(
         drawer.removeCallbacks(ticker)
         drawer.post(ticker)
         if (page == 1) refreshSaved()
+        // Mở lại ngăn kéo: các nút đang bật chạy lại hai tia
+        if (::btnPlay.isInitialized) for ((v, g) in glows) if (v.tag == true) g.restart()
         scrim.alpha = 0f
         scrim.animate().alpha(1f).setDuration(180).start()
         drawer.translationX = -drawerWidth.toFloat()
@@ -711,7 +716,7 @@ class SettingsPanel(
         fun btn(res: Int): ImageView = ImageView(activity).apply {
             setImageResource(res)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
             isClickable = true
         }
         btnShuffle = btn(R.drawable.ic_q_shuffle)
@@ -741,10 +746,10 @@ class SettingsPanel(
             }
             refreshQueueUi()
         }
-        // Mỗi nút 72dp (gấp đôi bản trước), chia đều 3 phần, căn giữa
+        // Mỗi nút 52dp, chia đều 3 phần, căn giữa
         for (v in listOf(btnShuffle, btnPlay, btnRepeat)) {
             val cell = FrameLayout(activity)
-            cell.addView(v, FrameLayout.LayoutParams(dp(72), dp(72), Gravity.CENTER))
+            cell.addView(v, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.CENTER))
             bar.addView(cell, LinearLayout.LayoutParams(0, WRAP, 1f))
         }
         refreshQueueUi()
@@ -754,7 +759,15 @@ class SettingsPanel(
     private fun isPlayingNow(): Boolean =
         Media.playing || android.os.SystemClock.uptimeMillis() < pendingPlayUntil
 
+    private val glows = HashMap<ImageView, OrbitDrawable>()
+
     private fun styleBtn(c: ImageView, selected: Boolean) {
+        val g = glows.getOrPut(c) {
+            OrbitDrawable(resources.displayMetrics.density, dp(18).toFloat(), 1.3f, true).also { c.foreground = it }
+        }
+        val was = c.tag == true
+        c.tag = selected
+        if (selected && !was) g.restart()
         c.background = GradientDrawable().apply {
             cornerRadius = dp(18).toFloat()
             setStroke(dp(1), orange)

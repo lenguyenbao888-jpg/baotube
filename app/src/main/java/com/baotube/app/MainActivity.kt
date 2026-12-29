@@ -403,13 +403,23 @@ class MainActivity : Activity(), SettingsPanel.Host {
     private fun ensureVietnamese() {
         val cm = CookieManager.getInstance()
         val existing = cm.getCookie("https://m.youtube.com") ?: ""
-        if (!existing.contains("PREF=")) {
-            cm.setCookie(
-                "https://m.youtube.com",
-                "PREF=hl=vi&gl=VN; Domain=.youtube.com; Path=/; Secure; Max-Age=31536000"
-            )
-            cm.flush()
+        // Lấy PREF hiện có (nếu có), giữ nguyên các mục khác, luôn đặt tiếng Việt (nếu chưa có) và NỀN TỐI (f6=400)
+        val old = existing.split(";").map { it.trim() }.firstOrNull { it.startsWith("PREF=") }
+            ?.removePrefix("PREF=") ?: ""
+        val map = LinkedHashMap<String, String>()
+        for (kv in old.split("&")) {
+            val i = kv.indexOf('=')
+            if (i > 0) map[kv.substring(0, i)] = kv.substring(i + 1)
         }
+        if (!map.containsKey("hl")) map["hl"] = "vi"
+        if (!map.containsKey("gl")) map["gl"] = "VN"
+        map["f6"] = "400"
+        val value = map.entries.joinToString("&") { it.key + "=" + it.value }
+        cm.setCookie(
+            "https://m.youtube.com",
+            "PREF=$value; Domain=.youtube.com; Path=/; Secure; Max-Age=31536000"
+        )
+        cm.flush()
     }
 
     private fun handleNavigation(uri: Uri): Boolean {
