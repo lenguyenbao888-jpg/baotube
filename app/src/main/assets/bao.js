@@ -1642,6 +1642,20 @@
     }
   };
 
+
+  /* Giữ tốc độ phát 1x: lỡ bị "giữ chạm để phát 2x" (do chạm giả của app) thì trả về bình thường */
+  function fixRate() {
+    try {
+      if (!/^\/watch/.test(location.pathname)) return;
+      var v = mainVideo();
+      if (v && v.playbackRate !== 1) v.playbackRate = 1;
+    } catch (e) {}
+  }
+  document.addEventListener('ratechange', function (e) {
+    if (e.target && e.target.tagName === 'VIDEO') fixRate();
+  }, true);
+  setInterval(fixRate, 700);
+
   // YouTube là SPA: nhắc lại class định kỳ phòng khi bị ghi đè
   setInterval(function () { injectStyle(); applyClasses(); }, 2000);
 })();

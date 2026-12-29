@@ -482,11 +482,17 @@ class MainActivity : Activity(), SettingsPanel.Host {
     // ------------------------------------------------------- Cầu nối JS <-> app
 
     /** Các hàm này được gọi từ trang web (luồng nền), nên chỉ đụng tới thứ an toàn đa luồng. */
+    private var tapBusyUntil = 0L
+
     inner class Bridge {
         /** Chạm thật vào WebView tại toạ độ (px CSS của trang), giống ngón tay người dùng. */
         @JavascriptInterface
         fun tapAt(x: Float, y: Float) {
             runOnUiThread {
+                // Không chồng hai cú chạm lên nhau (chạm giữ lâu sẽ bị YouTube hiểu là "giữ để phát 2x")
+                val now0 = SystemClock.uptimeMillis()
+                if (now0 < tapBusyUntil) return@runOnUiThread
+                tapBusyUntil = now0 + 400
                 val d = resources.displayMetrics.density
                 val px = x * d
                 val py = y * d
@@ -499,7 +505,7 @@ class MainActivity : Activity(), SettingsPanel.Host {
                     val up = MotionEvent.obtain(t, t2, MotionEvent.ACTION_UP, px, py, 0)
                     web.dispatchTouchEvent(up)
                     up.recycle()
-                }, 70)
+                }, 35)
             }
         }
 
